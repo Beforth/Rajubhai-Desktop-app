@@ -1,0 +1,122 @@
+/* ── Tooltips ─────────────────────────────────────────────────────────────── */
+
+.custom-tooltip {
+  position: fixed;
+  z-index: 9999;
+  padding: 8px 14px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: 'Outfit', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 10px 25px -5px rgba(0,0,0,.1), 0 8px 10px -6px rgba(0,0,0,.05);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity .2s ease, transform .2s ease;
+  max-width: 260px;
+  white-space: normal;
+  text-align: center;
+}
+.custom-tooltip.is-visible { opacity: 1; transform: translateY(0); }
+
+/* ── Toast container ──────────────────────────────────────────────────────── */
+
+.toast-container {
+  position: fixed;
+  right: 24px;
+  top: 7.5rem;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+/* The desktop header is a single lg:h-14 (56px) bar; toasts clear it. */
+@media (min-width: 1024px) {
+  .toast-container {
+    top: 4.5rem;
+  }
+}
+
+/* Top-center alerts (new online order): slide down instead of in from the right. */
+/* Two classes so \`top\` also beats the desktop media query above. */
+.toast-container.toast-container--center {
+  top: 12px;
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+}
+/* Two classes deep so it wins over the variant colours below: a themed card, not a green fill. */
+.toast-container--center .toast {
+  min-width: min(340px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  background: var(--color-card, #ffffff);
+  border: 1px solid var(--color-primary, #ff0917);
+  color: var(--color-ink, #334155);
+  animation-name: toast-drop;
+}
+.toast-container--center .toast__icon {
+  color: var(--color-primary, #ff0917);
+  background: color-mix(in srgb, var(--color-primary, #ff0917) 10%, transparent);
+  border-radius: 999px;
+  padding: 8px;
+}
+.toast-container--center .toast__msg div { font-weight: 400; color: var(--color-muted, #64748b); }
+.toast-container--center .toast--hidden { transform: translateY(-20%); }
+@keyframes toast-drop { from { opacity: 0; transform: translateY(-100%); } to { opacity: 1; transform: translateY(0); } }
+
+/* ── Toasts ───────────────────────────────────────────────────────────────── */
+
+.toast {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 256px;
+  padding: 12px 16px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 10px 25px -5px rgba(0,0,0,.1), 0 8px 10px -6px rgba(0,0,0,.05);
+  font-size: 14px;
+  font-weight: 500;
+  color: #334155;
+  pointer-events: auto;
+  animation: toast-in 300ms cubic-bezier(.4,0,.2,1) both;
+}
+.toast--hidden { opacity: 0; transform: translateX(20%); transition: opacity 300ms ease, transform 300ms ease; }
+@keyframes toast-in { from { opacity: 0; transform: translateX(100%); } to { opacity: 1; transform: translateX(0); } }
+
+.toast--success { background: #ecfdf5; border-color: #d1fae5; color: #047857; }
+.toast--success .toast__icon { color: #059669; }
+.toast--warning { background: #fffbeb; border-color: #fef3c7; color: #b45309; }
+.toast--warning .toast__icon { color: #d97706; }
+.toast--danger  { background: #fff1f2; border-color: #ffe4e6; color: #be123c; }
+.toast--danger  .toast__icon { color: #e11d48; }
+.toast--info    { background: #eff6ff; border-color: #dbeafe; color: #1d4ed8; }
+.toast--info    .toast__icon { color: #2563eb; }
+.toast--neutral { background: #f8fafc; border-color: #e2e8f0; color: #334155; }
+.toast--neutral .toast__icon { color: #64748b; }
+
+.toast__icon { display: inline-flex; flex-shrink: 0; }
+.toast__msg { min-width: 0; white-space: pre-line; }
+.toast__dismiss { margin-left: auto; background: none; border: 0; cursor: pointer; color: inherit; opacity: .6; }
+.toast__dismiss:hover { opacity: 1; }
+
+/* Clickable toasts (new online order): show it is a button. */
+.toast--clickable { cursor: pointer; }
+.toast--clickable:hover { filter: brightness(0.97); }
+
+.toast__lines { margin: 6px 0 0; padding: 0; list-style: none; max-height: 9rem; overflow-y: auto; font-size: 13px; }
+.toast__lines li { padding: 2px 0; }
+.toast__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.toast__action { padding: 6px 16px; border: 1px solid var(--color-primary, #e11d2e); border-radius: 6px; background: var(--color-primary, #e11d2e); color: #fff; cursor: pointer; font-weight: 600; font-size: 13px; }
+.toast__action--secondary { background: transparent; color: inherit; border-color: currentColor; }
+.toast__action:hover { filter: brightness(.92); }
+.toast__action:disabled { opacity: .6; cursor: default; }

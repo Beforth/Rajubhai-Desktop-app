@@ -1,0 +1,218 @@
+import { app, BrowserWindow, ipcMain, Menu, net, protocol, session, shell } from 'electron'
+import fs from 'node:fs'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { registerOfflineIpc } from './offlineDb.js'
+
+type PrintJob = 'bill' | 'kot' | 'report'
+
+interface Settings {
+  /** Address of the POS server (Django API). */
+  apiUrl: string
+  /** Windows printer name per job; empty means the Windows default printer. */
+  printers: Record<PrintJob, string>
+  /** Moves bills and KOTs left on the paper, to cancel the printer's own left offset. */
+  leftShiftMm: number
+}
+
+const DEV_URL = process.env.VITE_DEV_SERVER_URL
+const DIST = path.resolve(import.meta.dirname, '..', 'dist')
+const JOBS: PrintJob[] = ['bill', 'kot', 'report']
+
+// The new-order ring must start with no click, so drop Chromium's autoplay restriction.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+])
+
+// ---- settings (userData/settings.json) -------------------------------------------------------
+
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
+
+function defaults(): Settings {
+  return {
+    apiUrl: process.env.POS_API_URL ?? 'http://127.0.0.1:8000',
+    printers: { bill: '', kot: '', report: '' },
+    leftShiftMm: 0,
+  }
+}
+
+function clampShift(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.min(30, Math.max(0, value)) : fallback
+}
+
+function readSettings(): Settings {
+  const base = defaults()
+  try {
+    const saved = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) as Partial<Settings>
+    return {
+      apiUrl: typeof saved.apiUrl === 'string' && saved.apiUrl ? saved.apiUrl : base.apiUrl,
+      printers: { ...base.printers, ...saved.printers },
+      leftShiftMm: clampShift(saved.leftShiftMm, base.leftShiftMm),
+    }
+  } catch {
+    return base
+  }
+}
+
+function writeSettings(input: Partial<Settings>): Settings {
+  const current = readSettings()
+  const next: Settings = {
+    apiUrl: (input.apiUrl ?? current.apiUrl).trim().replace(/\/+$/, ''),
+    printers: { ...current.printers },
+    leftShiftMm: clampShift(input.leftShiftMm, current.leftShiftMm),
+  }
+  for (const job of JOBS) {
+    const name = input.printers?.[job]
+    if (typeof name === 'string') next.printers[job] = name
+  }
+  fs.writeFileSync(settingsFile(), JSON.stringify(next, null, 2))
+  return next
+}
+
+// ---- window ----------------------------------------------------------------------------------
+
+let mainWindow: BrowserWindow | null = null
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1366,
+    height: 820,
+    show: false,
+    autoHideMenuBar: true,
+    title: 'Rajubhai Billing',
+    icon: path.join(import.meta.dirname, '..', 'public', 'logo.png'),
+    webPreferences: {
+      preload: path.join(import.meta.dirname, 'preload.cjs'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      // The app only ever loads its own bundled pages and talks to the POS server, which
+      // does not list "app://" as a CORS origin. Navigation is locked below.
+      webSecurity: false,
+    },
+  })
+  mainWindow.maximize()
+  mainWindow.once('ready-to-show', () => mainWindow?.show())
+  void mainWindow.loadURL(DEV_URL ?? 'app://billing/')
+
+  const isOwnUrl = (url: string) => url.startsWith('app://billing') || (DEV_URL && url.startsWith(DEV_URL))
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!isOwnUrl(url)) event.preventDefault()
+  })
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  mainWindow.on('closed', () => {
+    mainWindow = null
+  })
+}
+
+// ---- app:// serves the built web app; any unknown path falls back to index.html (SPA) --------
+
+function registerAppProtocol() {
+  protocol.handle('app', (request) => {
+    const requested = path.resolve(DIST, '.' + decodeURIComponent(new URL(request.url).pathname))
+    if (requested !== DIST && !requested.startsWith(DIST + path.sep)) {
+      return new Response('Forbidden', { status: 403 })
+    }
+    const isFile = fs.existsSync(requested) && fs.statSync(requested).isFile()
+    return net.fetch(pathToFileURL(isFile ? requested : path.join(DIST, 'index.html')).toString())
+  })
+}
+
+/** The POS server only accepts WebSocket and API calls from its own origin; present it. */
+function rewriteOriginForServer() {
+  session.defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
+    const headers = details.requestHeaders
+    try {
+      const server = new URL(readSettings().apiUrl)
+      const target = new URL(details.url)
+      if (target.host === server.host && headers.Origin?.startsWith('app://')) {
+        headers.Origin = server.origin
+      }
+    } catch {
+      // unreadable URL: leave the request alone
+    }
+    callback({ requestHeaders: headers })
+  })
+}
+
+// ---- printing --------------------------------------------------------------------------------
+
+type PrintResult = { ok: boolean; reason?: string }
+
+function printWebContents(contents: Electron.WebContents, deviceName: string): Promise<PrintResult> {
+  return new Promise((resolve) => {
+    contents.print(
+      {
+        silent: true,
+        printBackground: true,
+        deviceName,
+        margins: { marginType: 'none' },
+        // Without this Electron lays the page out on A4 and the driver squeezes it onto the roll:
+        // text comes out too big and the right edge is cut off.
+        usePrinterDefaultPageSize: true,
+      },
+      (success, failureReason) => resolve(success ? { ok: true } : { ok: false, reason: failureReason }),
+    )
+  })
+}
+
+function registerIpc() {
+  registerOfflineIpc()
+  ipcMain.on('desktop:config', (event) => {
+    event.returnValue = { apiUrl: readSettings().apiUrl }
+  })
+  ipcMain.handle('desktop:settings:get', () => readSettings())
+  ipcMain.handle('desktop:settings:set', (_event, input: Partial<Settings>) => writeSettings(input))
+  ipcMain.handle('desktop:printers', async (event) => {
+    const list = await event.sender.getPrintersAsync()
+    return list.map((p) => ({ name: p.name, displayName: p.displayName }))
+  })
+
+  // Prints the page that asked, with no Windows or Chrome dialog.
+  ipcMain.handle('desktop:print', (event, job: PrintJob) => {
+    const printers = readSettings().printers
+    return printWebContents(event.sender, JOBS.includes(job) ? printers[job] : '')
+  })
+
+  ipcMain.handle('desktop:test-print', async (_event, job: PrintJob) => {
+    const deviceName = readSettings().printers[job] ?? ''
+    const page = new BrowserWindow({ show: false, webPreferences: { sandbox: true } })
+    try {
+      const html = `<body style="font:14px monospace;margin:8px"><b>Rajubhai Billing</b><br>Test print (${job})<br>${new Date().toLocaleString()}<br>Printer: ${deviceName || 'Windows default'}</body>`
+      await page.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html))
+      return await printWebContents(page.webContents, deviceName)
+    } finally {
+      page.destroy()
+    }
+  })
+}
+
+// ---- start-up --------------------------------------------------------------------------------
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow) return
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.focus()
+  })
+  void app.whenReady().then(() => {
+    Menu.setApplicationMenu(null)
+    registerIpc()
+    registerAppProtocol()
+    rewriteOriginForServer()
+    createWindow()
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    })
+  })
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit()
+  })
+}

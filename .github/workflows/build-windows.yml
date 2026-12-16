@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+env:
+  # Default server baked into CI installers. Local builds leave it unset and use 127.0.0.1:8000.
+  POS_API_URL: https://api-rajubhai-pos.encryptedbar.com
+
 jobs:
   build:
     runs-on: windows-latest
@@ -26,7 +30,7 @@ jobs:
         run: npm run build
 
       - name: Package installer
-        run: npx electron-builder --win --publish never
+        run: npx electron-builder --win --publish never -c.extraMetadata.posApiUrl=${{ env.POS_API_URL }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 

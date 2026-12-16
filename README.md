@@ -19,7 +19,8 @@ npm run start    # build, then run the built app
 npm run dist     # Windows installer in release/
 ```
 
-The POS server must be running (default `http://127.0.0.1:8000`). Change it on the login page
+Default server: installers built by GitHub Actions point to the prod API; a local `npm run dist` build points to
+`http://127.0.0.1:8000` (override with the `POS_API_URL` env var). The POS server must be running. Change it on the login page
 under **Server address**; it is saved per computer in `%APPDATA%\Rajubhai Billing\settings.json`.
 
 ## Printing (no print window)

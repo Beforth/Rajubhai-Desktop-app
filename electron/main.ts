@@ -30,9 +30,24 @@ protocol.registerSchemesAsPrivileged([
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
 
+/**
+ * Default server for a fresh install: POS_API_URL env, else `posApiUrl` stamped into the packaged
+ * package.json by CI (electron-builder extraMetadata), else the local server. A local `npm run dist`
+ * stamps nothing, so that installer works against a local backend.
+ */
+function builtInApiUrl(): string {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(app.getAppPath(), 'package.json'), 'utf8')) as { posApiUrl?: string }
+    if (pkg.posApiUrl) return pkg.posApiUrl.trim().replace(/\/+$/, '')
+  } catch {
+    /* fall through to local */
+  }
+  return 'http://127.0.0.1:8000'
+}
+
 function defaults(): Settings {
   return {
-    apiUrl: process.env.POS_API_URL ?? 'http://127.0.0.1:8000',
+    apiUrl: process.env.POS_API_URL ?? builtInApiUrl(),
     printers: { bill: '', kot: '', report: '' },
     leftShiftMm: 0,
   }

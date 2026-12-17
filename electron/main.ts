@@ -137,8 +137,27 @@ function startAutoUpdate() {
   if (!app.isPackaged) return
   let version: string | undefined
   let size: number | undefined // bytes of the full installer
-  const tell = (state: string, extra: Record<string, number | undefined> = {}) =>
-    mainWindow?.webContents.send('desktop:update', { state, version, size, ...extra })
+  // update.log in the app data folder: what the updater saw, for when an update "did not show".
+  const log = (line: string) => {
+    try {
+      fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), `${new Date().toISOString()} ${line}\n`)
+    } catch {
+      /* logging must never break updating */
+    }
+  }
+  let pending: Record<string, unknown> | null = null // an update the cashier has not dealt with yet
+  const tell = (state: string, extra: Record<string, number | undefined> = {}) => {
+    const payload = { state, version, size, ...extra }
+    if (state === 'available' || state === 'ready') pending = payload
+    mainWindow?.webContents.send('desktop:update', payload)
+  }
+  // A page that loads after the event (login, or a reload) still hears about a waiting update.
+  mainWindow?.webContents.on('did-finish-load', () => {
+    if (pending) setTimeout(() => mainWindow?.webContents.send('desktop:update', pending), 1500)
+  })
+  log(`start v${app.getVersion()}`)
+  autoUpdater.on('checking-for-update', () => log('checking'))
+  autoUpdater.on('update-not-available', (i) => log(`up to date (latest ${i.version})`))
   app.setAppUserModelId('com.rajubhai.billing') // Windows needs it to show notifications for the installed app
   // Windows notification, only when the app is not in front (in front, the in-app message does the job).
   const notify = (body: string, openUpdate: boolean) => {
@@ -160,6 +179,7 @@ function startAutoUpdate() {
   autoUpdater.on('update-available', (i) => {
     version = i.version
     size = i.files?.[0]?.size
+    log(`update available ${i.version}`)
     tell('available')
     notify(`Update ${i.version} is available. Open the app to update.`, true)
   })
@@ -169,11 +189,13 @@ function startAutoUpdate() {
   )
   autoUpdater.on('update-downloaded', (i) => {
     version = i.version
+    log(`update downloaded ${i.version}`)
     tell('ready')
     notify(`Update ${i.version} is downloaded. Click to install it.`, true)
   })
   autoUpdater.on('error', (e) => {
     console.warn('auto-update failed:', e?.message ?? e) // offline is normal
+    log(`error: ${e?.message ?? e}`)
     tell('error')
   })
   ipcMain.handle('desktop:update:download', () => void autoUpdater.downloadUpdate().catch(() => undefined))

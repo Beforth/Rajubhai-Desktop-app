@@ -19,3 +19,32 @@ export function clearAuthStorage(): void {
     localStorage.removeItem(key)
   }
 }
+
+// Super Admin only: the outlet they were last working in. It is NOT part of AUTH_STORAGE_KEYS, so
+// logging out keeps it, and the next sign-in on this device goes straight back to that outlet.
+const LAST_OUTLET_KEY = 'rajubhai.lastOutlet'
+
+export function rememberLastOutlet(identifier: string, outletId: number): void {
+  localStorage.setItem(LAST_OUTLET_KEY, JSON.stringify({ identifier: identifier.trim().toLowerCase(), outletId }))
+}
+
+/** The remembered outlet for this login name, or null. */
+export function lastOutletFor(identifier: string): number | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAST_OUTLET_KEY) ?? 'null') as { identifier?: string; outletId?: number } | null
+    if (saved?.identifier === identifier.trim().toLowerCase() && Number.isFinite(saved.outletId)) return saved.outletId ?? null
+  } catch {
+    /* unreadable: ask for the outlet as before */
+  }
+  return null
+}
+
+/** The signed-in Super Admin switched outlets: keep the new one (only if one is remembered for them). */
+export function updateLastOutlet(outletId: number): void {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAST_OUTLET_KEY) ?? 'null') as { identifier?: string } | null
+    if (saved?.identifier) localStorage.setItem(LAST_OUTLET_KEY, JSON.stringify({ ...saved, outletId }))
+  } catch {
+    /* ignore */
+  }
+}

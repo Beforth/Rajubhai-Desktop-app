@@ -30,6 +30,9 @@ import {
   AUTH_TOKEN_KEY,
   AUTH_USER_KEY,
   clearAuthStorage,
+  lastOutletFor,
+  rememberLastOutlet,
+  updateLastOutlet,
 } from './storage'
 import { isAdminUser, isSuperAdminUser } from './isAdmin'
 import {
@@ -206,7 +209,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [token])
 
   const login = useCallback(async (credentials: LoginCredentials) => {
-    const result = await signIn(credentials)
+    // A Super Admin signs straight back into the outlet they were in at logout, with no outlet
+    // question. If that outlet is no longer valid the server asks to choose, as before.
+    const remembered = credentials.outletId == null ? lastOutletFor(credentials.identifier) : null
+    const result = await signIn(remembered != null ? { ...credentials, outletId: remembered } : credentials)
+    if (isSuperAdminUser(result.user) && result.outletId != null) rememberLastOutlet(credentials.identifier, result.outletId)
     localStorage.setItem(AUTH_TOKEN_KEY, result.token)
     localStorage.setItem(AUTH_REFRESH_KEY, result.refresh)
     localStorage.setItem(AUTH_USER_KEY, JSON.stringify(result.user))
@@ -312,6 +319,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setOutletId(summary.outlet_id)
       setEncryptedOutletId(summary.encrypted_id ?? null)
+      if (isSuperAdminUser(user)) updateLastOutlet(summary.outlet_id)
 
       setUser((prev) => {
         if (!prev) return prev
@@ -337,7 +345,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setPermissions(perm.permissions)
       }
     },
-    [token],
+    [token, user],
   )
 
   const isAdmin = isAdminUser(user)

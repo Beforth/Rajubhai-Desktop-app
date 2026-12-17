@@ -249,7 +249,7 @@ function printWebContents(contents: Electron.WebContents, deviceName: string): P
 function registerIpc() {
   registerOfflineIpc()
   ipcMain.on('desktop:config', (event) => {
-    event.returnValue = { apiUrl: readSettings().apiUrl }
+    event.returnValue = { apiUrl: readSettings().apiUrl, version: app.getVersion() }
   })
   ipcMain.handle('desktop:settings:get', () => readSettings())
   ipcMain.handle('desktop:settings:set', (_event, input: Partial<Settings>) => writeSettings(input))

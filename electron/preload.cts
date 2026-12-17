@@ -3,10 +3,11 @@ import { contextBridge, ipcRenderer } from 'electron'
 type PrintJob = 'bill' | 'kot' | 'report'
 
 // The API address is needed synchronously, before the React app loads.
-const { apiUrl } = ipcRenderer.sendSync('desktop:config') as { apiUrl: string }
+const { apiUrl, version } = ipcRenderer.sendSync('desktop:config') as { apiUrl: string; version: string }
 
 contextBridge.exposeInMainWorld('desktop', {
   apiUrl,
+  version,
   listPrinters: () => ipcRenderer.invoke('desktop:printers'),
   getSettings: () => ipcRenderer.invoke('desktop:settings:get'),
   saveSettings: (settings: unknown) => ipcRenderer.invoke('desktop:settings:set', settings),

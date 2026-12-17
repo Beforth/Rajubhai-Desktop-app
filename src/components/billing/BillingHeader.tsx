@@ -387,6 +387,16 @@ export function BillingHeader({
                       </p>
                     </div>
                   ) : null}
+                  {window.desktop?.version ? (
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                        App version
+                      </p>
+                      <p className="mt-0.5 text-xs font-medium text-ink">
+                        {window.desktop.version}
+                      </p>
+                    </div>
+                  ) : null}
                 </div>
                 <div className="border-t border-line px-2 py-2">
                   <button

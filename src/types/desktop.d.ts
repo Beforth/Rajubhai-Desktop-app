@@ -45,6 +45,8 @@ export interface DesktopUpdate {
 export interface DesktopApi {
   /** POS server address chosen for this computer. */
   apiUrl: string
+  /** Installed app version, e.g. 1.0.5. */
+  version: string
   listPrinters: () => Promise<DesktopPrinter[]>
   getSettings: () => Promise<DesktopSettings>
   saveSettings: (settings: Partial<DesktopSettings>) => Promise<DesktopSettings>

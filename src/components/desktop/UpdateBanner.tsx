@@ -28,6 +28,19 @@ const clamp = (p: Pos, w: number, h: number): Pos => ({
  * (reload applies it, nothing is reinstalled). The cashier picks the moment, and can drag the note
  * anywhere on screen (the spot is remembered).
  */
+/** Moves toward `target` at a visible pace (2% per 40 ms), so a tiny download still shows the bar filling. */
+function useEased(target: number) {
+  const [shown, setShown] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => setShown((p) => (p < target ? Math.min(target, p + 2) : p)), 40)
+    return () => clearInterval(t)
+  }, [target])
+  return shown
+}
+
+type Demo = { pct: number; phase: 'download' | 'ready' | 'apply' }
+const demoDelay = (d: Demo) => (d.phase === 'apply' ? 2500 : 70)
+
 export function UpdateBanner() {
   const [app, setApp] = useState<Update | null>(null)
   const [ui, setUi] = useState<Update | null>(null)
@@ -37,6 +50,27 @@ export function UpdateBanner() {
   const [installing, setInstalling] = useState(false)
   const [pos, setPos] = useState<Pos | null>(readPos)
   const box = useRef<HTMLDivElement>(null)
+
+  // "Preview update window" (profile popup): plays the card with fake progress, installs nothing.
+  const [demo, setDemo] = useState<Demo | null>(null)
+  useEffect(() => {
+    const start = () => setDemo({ pct: 0, phase: 'download' })
+    window.addEventListener('desktop:update-preview', start)
+    return () => window.removeEventListener('desktop:update-preview', start)
+  }, [])
+  useEffect(() => {
+    if (!demo || demo.phase === 'ready') return
+    const t = setTimeout(
+      () =>
+        setDemo((d) => {
+          if (!d) return d
+          if (d.phase === 'apply') return null
+          return d.pct >= 100 ? { pct: 100, phase: 'ready' } : { ...d, pct: d.pct + 1 }
+        }),
+      demoDelay(demo),
+    )
+    return () => clearTimeout(t)
+  }, [demo])
 
   const modalRef = useRef(false)
   useEffect(() => {
@@ -115,6 +149,9 @@ export function UpdateBanner() {
     installRef.current = install
   })
 
+  const raw = app ?? ui
+  const eased = useEased(raw ? (raw.state === 'ready' ? 100 : (raw.percent ?? 0)) : 0)
+
   // A smaller window must not leave the note off-screen.
   useEffect(() => {
     const keep = () => setPos((p) => (p && box.current ? clamp(p, box.current.offsetWidth, box.current.offsetHeight) : p))
@@ -142,11 +179,38 @@ export function UpdateBanner() {
     e.preventDefault()
   }
 
+  if (demo) {
+    const downloading = demo.phase === 'download'
+    const applying = demo.phase === 'apply'
+    return (
+      <UpdateProgress
+        name="Rajubhai Billing"
+        version="9.9.9"
+        steps={STEPS}
+        step={applying ? 1 : 0}
+        value={applying ? null : demo.pct}
+        message={applying ? 'Installing files, then reopening' : downloading ? 'Downloading the update' : 'Preview: nothing is installed'}
+        detail={downloading || demo.phase === 'ready' ? `${((demo.pct / 100) * 85).toFixed(0)} MB of 85 MB · 6 MB/s` : ''}
+      >
+        {demo.phase === 'ready' ? (
+          <>
+            <button type="button" onClick={() => setDemo(null)} className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-ink hover:bg-page">
+              Close preview
+            </button>
+            <button type="button" autoFocus onClick={() => setDemo({ pct: 100, phase: 'apply' })} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">
+              Restart now
+            </button>
+          </>
+        ) : null}
+      </UpdateProgress>
+    )
+  }
+
   // A full update wins: restarting installs it and brings the newest screens with it.
   const target = app ?? ui
   if (modal && target) {
     const screens = !app
-    const downloading = target.state === 'downloading' && !installing
+    const downloading = (target.state === 'downloading' || eased < 100) && !installing
     const total = target.total || target.size
     const detail = screens
       ? ''
@@ -167,7 +231,7 @@ export function UpdateBanner() {
         version={target.version}
         steps={STEPS}
         step={installing ? 1 : 0}
-        value={installing ? null : downloading ? (target.percent ?? 0) : 100}
+        value={installing ? null : downloading ? eased : 100}
         message={
           installing
             ? screens

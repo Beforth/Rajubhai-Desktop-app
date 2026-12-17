@@ -394,6 +394,16 @@ export function BillingHeader({
                       <p className="mt-0.5 text-xs font-medium text-ink">
                         {window.desktop.version}
                       </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileOpen(false)
+                          window.dispatchEvent(new Event('desktop:update-preview'))
+                        }}
+                        className="mt-1 text-[11px] font-medium text-primary hover:underline"
+                      >
+                        Preview update window
+                      </button>
                     </div>
                   ) : null}
                 </div>

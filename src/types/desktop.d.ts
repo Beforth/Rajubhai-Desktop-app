@@ -29,7 +29,7 @@ export interface DesktopOffline {
 /** One update event. Sizes are bytes; `total`/`transferred`/`speed` come from the running download. */
 export interface DesktopUpdate {
   kind?: 'ui'
-  state: 'downloading' | 'ready'
+  state: 'available' | 'downloading' | 'ready' | 'error'
   version?: string
   percent?: number
   /** Full installer size. */
@@ -58,6 +58,8 @@ export interface DesktopApi {
    * page); otherwise it is a full app update (install = restart). Returns an unsubscribe.
    */
   onUpdate: (cb: (u: DesktopUpdate) => void) => () => void
+  /** Start downloading the update found by the last check. */
+  downloadUpdate: () => Promise<void>
   installUpdate: () => Promise<void>
   applyUiUpdate: () => Promise<void>
   /** Look for a full app update and a screens update now. */

@@ -149,17 +149,19 @@ function startAutoUpdate() {
       if (mainWindow.isMinimized()) mainWindow.restore()
       mainWindow.show()
       mainWindow.focus()
-      if (openUpdate) mainWindow.webContents.send('desktop:update', { state: 'ready', version, open: true })
+      if (openUpdate) mainWindow.webContents.send('desktop:update', { state: 'available', version, open: true })
     })
     n.show()
   }
-  autoUpdater.autoDownload = true
+  // The cashier chooses: nothing downloads until "Update now". A downloaded update installs by
+  // itself when the app is closed, so the next start is already the new version.
+  autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = true
   autoUpdater.on('update-available', (i) => {
     version = i.version
     size = i.files?.[0]?.size
-    tell('downloading', { percent: 0 })
-    notify(`Update ${i.version} is available and is downloading.`, false)
+    tell('available')
+    notify(`Update ${i.version} is available. Open the app to update.`, true)
   })
   // `total` is what is actually downloaded: with the blockmap it is only the changed blocks.
   autoUpdater.on('download-progress', (p) =>
@@ -168,9 +170,13 @@ function startAutoUpdate() {
   autoUpdater.on('update-downloaded', (i) => {
     version = i.version
     tell('ready')
-    notify(`Update ${i.version} is ready. Click to restart and install it.`, true)
+    notify(`Update ${i.version} is downloaded. Click to install it.`, true)
   })
-  autoUpdater.on('error', (e) => console.warn('auto-update failed:', e?.message ?? e)) // offline is normal
+  autoUpdater.on('error', (e) => {
+    console.warn('auto-update failed:', e?.message ?? e) // offline is normal
+    tell('error')
+  })
+  ipcMain.handle('desktop:update:download', () => void autoUpdater.downloadUpdate().catch(() => undefined))
   // Silent install, then reopen: no installer window, the app just closes and comes back.
   ipcMain.handle('desktop:update:install', () => autoUpdater.quitAndInstall(true, true))
   const check = () => void autoUpdater.checkForUpdates().catch(() => undefined)

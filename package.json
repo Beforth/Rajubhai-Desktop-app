@@ -2,7 +2,7 @@
   "name": "rajubhai-billing-desktop",
   "productName": "Rajubhai Billing",
   "private": true,
-  "version": "1.0.7",
+  "version": "1.0.11",
   "description": "Rajubhai POS billing panel as a Windows desktop app with silent printing",
   "author": "Rajubhai",
   "type": "module",
@@ -71,5 +71,5 @@
     "typescript": "~6.0.2",
     "vite": "^8.2.0"
   },
-  "shellApi": 1
+  "shellApi": 2
 }

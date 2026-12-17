@@ -6,11 +6,7 @@ const BARS = 36
 interface Props {
   name: string
   version?: string
-  /** Step names, in order, e.g. fetch / apply / reopen. */
-  steps: string[]
-  /** Index of the current step. */
-  step: number
-  /** 0-100 for the current step, or null when the length is unknown (the bars sweep). */
+  /** 0-100, or null when the length is unknown (the bars sweep). */
   value: number | null
   message: string
   /** Small line under the message, e.g. "12 MB of 85 MB · 3 MB/s". */
@@ -20,10 +16,10 @@ interface Props {
 }
 
 /**
- * Updater card (name → version, big monospace percent, segmented bar, step row) in a centered,
+ * Updater card (name → version, big monospace percent, segmented bar) in a centered,
  * blocking window: the rest of the page is made `inert`, so nothing behind it can be clicked or typed into.
  */
-export function UpdateProgress({ name, version, steps, step, value, message, detail, children }: Props) {
+export function UpdateProgress({ name, version, value, message, detail, children }: Props) {
   useEffect(() => {
     const root = document.getElementById('root')
     root?.setAttribute('inert', '')
@@ -39,7 +35,7 @@ export function UpdateProgress({ name, version, steps, step, value, message, det
       <div
         role="alertdialog"
         aria-modal="true"
-        aria-label={`${name} update, ${steps[step] ?? ''} ${pct ?? ''}`}
+        aria-label={`${name} update ${pct ?? ''}`}
         className="relative w-[27rem] max-w-full overflow-hidden rounded-lg border border-line bg-card shadow-2xl"
       >
         <span aria-hidden className="absolute inset-y-4 left-0 w-0.5 bg-primary" />
@@ -54,7 +50,6 @@ export function UpdateProgress({ name, version, steps, step, value, message, det
                 </>
               ) : null}
             </p>
-            <span className="font-mono text-sm text-muted">{steps[step]}</span>
           </div>
 
           <div className="flex items-end justify-between gap-4">
@@ -81,16 +76,6 @@ export function UpdateProgress({ name, version, steps, step, value, message, det
             ))}
           </div>
 
-          <ol className="flex justify-between font-mono text-sm">
-            {steps.map((s, i) => (
-              <li key={s} aria-current={i === step ? 'step' : undefined} className={`flex items-center gap-2.5 ${i === step ? 'text-ink' : 'text-muted'}`}>
-                <span aria-hidden className={`grid size-4 place-content-center ${i === step ? 'rounded-[2px] border border-primary' : ''}`}>
-                  <span className={`size-2 ${i <= step ? 'bg-ink' : 'bg-line'}`} />
-                </span>
-                {s}
-              </li>
-            ))}
-          </ol>
         </div>
         {children ? (
           <div className="flex justify-end gap-2 border-t border-line px-6 py-3">{children}</div>

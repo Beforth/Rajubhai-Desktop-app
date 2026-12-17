@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('desktop', {
     ipcRenderer.on('desktop:update', handler)
     return () => ipcRenderer.removeListener('desktop:update', handler)
   },
+  downloadUpdate: () => ipcRenderer.invoke('desktop:update:download'),
   installUpdate: () => ipcRenderer.invoke('desktop:update:install'),
   checkForUpdates: () => ipcRenderer.invoke('desktop:update:check'),
   applyUiUpdate: () => ipcRenderer.invoke('desktop:ui:apply'),

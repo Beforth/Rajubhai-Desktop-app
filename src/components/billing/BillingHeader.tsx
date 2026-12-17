@@ -1,4 +1,5 @@
 import { showToast } from '../../utils/toast'
+import { useUpdatePending } from '../../desktop/updateStore'
 import { Fragment, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -83,6 +84,7 @@ export function BillingHeader({
   const { pathname } = useLocation()
   const { logout, user, canAccess, outletId } = useAuth()
   const { billingDrawerOpen, setBillingDrawerOpen } = useChrome()
+  const updatePending = useUpdatePending()
   const checkForUpdates = async () => {
     if (!window.desktop) return
     showToast('Checking for updates…', undefined, 'info')
@@ -280,7 +282,7 @@ export function BillingHeader({
               // Desktop app: replaces the old Home / Admin Dashboard icon (both
               // are still in the side menu). Looks for a full app update and a
               // screens-only update; the banner then offers Restart / Reload.
-              { icon: CloudDownload, label: 'Check for updates', onClick: checkForUpdates },
+              { icon: CloudDownload, label: updatePending ? 'Update waiting' : 'Check for updates', dot: updatePending, onClick: checkForUpdates },
               {
                 icon: Bell,
                 label: unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications',

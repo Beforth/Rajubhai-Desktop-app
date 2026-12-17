@@ -107,7 +107,8 @@ export function UpdateBanner() {
   function install() {
     setModal(true)
     setInstalling(true)
-    setTimeout(() => void window.desktop?.installUpdate(), 150)
+    // Screens-only update: just reload the page (about a second). Full update: silent installer, then reopen.
+    setTimeout(() => void (!app && ui ? window.desktop?.applyUiUpdate() : window.desktop?.installUpdate()), 150)
   }
 
   useEffect(() => {
@@ -142,33 +143,43 @@ export function UpdateBanner() {
   }
 
   // A full update wins: restarting installs it and brings the newest screens with it.
-  if (modal && app) {
-    const downloading = app.state === 'downloading' && !installing
-    const total = app.total || app.size
-    const detail = downloading
-      ? app.transferred && app.total
-        ? `${mb(app.transferred)} of ${mb(app.total)}${app.speed ? ` · ${mb(app.speed)}/s` : ''}${
-            app.size && app.total < app.size * 0.9 ? ` (only the changed parts of the ${mb(app.size)} installer)` : ''
-          }`
-        : total
-          ? `Update size: ${mb(total)}`
+  const target = app ?? ui
+  if (modal && target) {
+    const screens = !app
+    const downloading = target.state === 'downloading' && !installing
+    const total = target.total || target.size
+    const detail = screens
+      ? ''
+      : downloading
+        ? target.transferred && target.total
+          ? `${mb(target.transferred)} of ${mb(target.total)}${target.speed ? ` · ${mb(target.speed)}/s` : ''}${
+              target.size && target.total < target.size * 0.9 ? ` (only the changed parts of the ${mb(target.size)} installer)` : ''
+            }`
+          : total
+            ? `Update size: ${mb(total)}`
+            : ''
+        : target.size
+          ? `Update size: ${mb(target.size)}`
           : ''
-      : app.size
-        ? `Update size: ${mb(app.size)}`
-        : ''
     return (
       <UpdateProgress
         name="Rajubhai Billing"
-        version={app.version}
+        version={target.version}
         steps={STEPS}
         step={installing ? 1 : 0}
-        value={installing ? null : downloading ? (app.percent ?? 0) : 100}
+        value={installing ? null : downloading ? (target.percent ?? 0) : 100}
         message={
           installing
-            ? 'Installing files, then reopening'
+            ? screens
+              ? 'Applying the new screens'
+              : 'Installing files, then reopening'
             : downloading
-              ? 'Downloading the update'
-              : `Update ${app.version ?? ''} is downloaded and ready`
+              ? screens
+                ? 'Downloading the new screens'
+                : 'Downloading the update'
+              : screens
+                ? 'New screens are downloaded and ready'
+                : `Update ${target.version ?? ''} is downloaded and ready`
         }
         detail={detail}
       >
@@ -178,7 +189,7 @@ export function UpdateBanner() {
               Later
             </button>
             <button type="button" autoFocus onClick={install} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">
-              Restart now
+              {screens ? 'Apply now' : 'Restart now'}
             </button>
           </>
         ) : null}

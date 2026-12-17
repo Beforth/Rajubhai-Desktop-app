@@ -15,6 +15,7 @@ import {
 } from '../../components/billing/BillPanel'
 import { AlertDialog } from '../../components/billing/AlertDialog'
 import { CancelOrderReasonModal } from '../../components/billing/CancelOrderReasonModal'
+import { CancelKotModal } from '../../components/billing/CancelKotModal'
 import { CancelledBillPrompt } from '../../components/billing/CancelledBillPrompt'
 import { CategoryRail } from '../../components/billing/CategoryRail'
 import { ItemGrid } from '../../components/billing/ItemGrid'
@@ -621,6 +622,7 @@ export default function Billing() {
   const [resumeOrderId, setResumeOrderId] = useState<string | null>(null)
   const [resumeOrderNo, setResumeOrderNo] = useState('')
   const [cancelBillOpen, setCancelBillOpen] = useState(false)
+  const [cancelKotOpen, setCancelKotOpen] = useState(false)
   const [cancellingBill, setCancellingBill] = useState(false)
   const [cancelledBill, setCancelledBill] = useState<{ order: OrderDto; reason: string } | null>(null)
   /**
@@ -1259,6 +1261,10 @@ export default function Billing() {
     setShortCode('')
     showToast(`Added ${item.name}`)
   }
+
+  // A KOT opened from Live Orders has no bill yet: Cancel on the action row cancels that KOT
+  // (a loaded order cancels the order instead, below).
+  const pinnedKot = pinnedKotId ? (kotTickets.find((t) => t.id === pinnedKotId) ?? null) : null
 
   async function cancelKot(id: string, reason: string) {
     if (!encryptedOutletId) return
@@ -3359,7 +3365,13 @@ export default function Billing() {
       </div>
 
       <BillPanel
-        onCancelOrder={resumeOrderId ? () => setCancelBillOpen(true) : undefined}
+        onCancelOrder={
+          resumeOrderId
+            ? () => setCancelBillOpen(true)
+            : pinnedKot
+              ? () => setCancelKotOpen(true)
+              : undefined
+        }
         lines={lines}
         menuOnRight={menuOnRight}
           tableKots={tableKotSummary}
@@ -3504,6 +3516,24 @@ export default function Billing() {
           } finally {
             setCancellingBill(false)
           }
+        }}
+      />
+
+      <CancelKotModal
+        open={cancelKotOpen && Boolean(pinnedKot)}
+        kotNo={pinnedKot?.kotNo ?? 0}
+        onClose={() => setCancelKotOpen(false)}
+        onConfirm={async (reason) => {
+          if (!pinnedKot) return
+          const id = pinnedKot.id
+          await cancelKot(id, reason)
+          // cancelKot removes the ticket only when it worked; a failure keeps it and its toast.
+          if (loadAllKotTickets().some((t) => t.id === id)) return
+          setCancelKotOpen(false)
+          clearWalkInKotSession()
+          setPinnedKotId(null)
+          setFocusKotNo(null)
+          setCustomer(EMPTY_CUSTOMER)
         }}
       />
 

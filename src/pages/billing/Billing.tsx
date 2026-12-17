@@ -1869,6 +1869,39 @@ export default function Billing() {
         return
       }
       const outletId = encryptedOutletId
+      // Save & eBill's kitchen ticket gets its number from its own request,
+      // which needs no order id, so it is sent alongside the order and the KOT
+      // prints after that single round trip instead of after the whole save.
+      const sendKotEarly = action === 'Save & eBill' && lines.length > 0
+      const earlyKot: Promise<KotTicket | null> | null = sendKotEarly
+        ? (async () => {
+            const ticket = createKotFromLines(lines, orderNote)
+            if (!ticket) return null
+            try {
+              const saved = await sendKotViaApi(ticket)
+              setKotTickets(appendKotTicket(saved))
+              appendWalkInKotId(saved.id)
+              setLines([])
+              setOrderNote('')
+              cartHandedOff = true
+              setAutoPrintKot(true)
+              setPrintTicket({
+                ...saved,
+                customerName: customerInfo.name.trim() || saved.customerName,
+              })
+              // Said when the KOT starts printing, not after the rest of the save.
+              showToast(`eBill · KOT ${saved.kotNo} sent · printing KOT`)
+              return saved
+            } catch (kotError) {
+              showToast(
+                kotError instanceof Error
+                  ? `The KOT failed: ${kotError.message}`
+                  : 'The KOT failed',
+              )
+              return null
+            }
+          })()
+        : null
       try {
         const order = await createOrderApi(outletId, {
           order_type: orderTypeForApi(orderType),
@@ -1924,6 +1957,18 @@ export default function Billing() {
         // while the KOT step is still running.
         adoptBilled.catch(() => undefined)
         billNoAndPrint.catch(() => undefined)
+        // The eBill KOT (sent above, before the order existed) joins the bill.
+        const adoptEarlyKot = earlyKot
+          ? earlyKot
+              .then(async (saved) => {
+                if (saved && !saved.id.startsWith('kot-')) {
+                  await adoptOrderKotsApi(outletId, order.id, [saved.id])
+                }
+              })
+              .catch(() => {
+                showToast('KOT sent, but it could not be attached to the bill')
+              })
+          : Promise.resolve()
         // A bill now exists for the advance booking opened in Billing: close
         // the booking (the server records its advance as received on the bill).
         // Best-effort, so a failure here does not undo the saved bill.
@@ -1940,10 +1985,7 @@ export default function Billing() {
         // Save & Print / Save & eBill also send the cart to the kitchen and
         // empty it. The ticket joins this bill's KOT session, so the later
         // settle still bills it (the cart no longer holds those lines).
-        if (
-          (action === 'Save & Print' || action === 'Save & eBill') &&
-          lines.length > 0
-        ) {
+        if (action === 'Save & Print' && lines.length > 0) {
           const ticket = createKotFromLines(lines, orderNote)
           if (ticket) {
             try {
@@ -1956,28 +1998,20 @@ export default function Billing() {
               setLines([])
               setOrderNote('')
               cartHandedOff = true
-              // The kitchen ticket prints first: alone for eBill, before the bill
-              // for Save & Print (the bill is queued to print after the KOT closes).
-              if (action === 'Save & eBill' || action === 'Save & Print') {
-                if (action === 'Save & Print') {
-                  let resolve!: (bill: DummyBillData) => void
-                  const promise = new Promise<DummyBillData>((r) => {
-                    resolve = r
-                  })
-                  billAfterKotRef.current = { promise, resolve }
-                }
-                setAutoPrintKot(true)
-                setPrintTicket({
-                  ...saved,
-                  customerName: customerInfo.name.trim() || saved.customerName,
-                })
-                // Said when the KOT starts printing, not after the rest of the save.
-                showToast(
-                  action === 'Save & eBill'
-                    ? `eBill · KOT ${saved.kotNo} sent · printing KOT`
-                    : `KOT ${saved.kotNo} sent · printing KOT, then bill`,
-                )
-              }
+              // The kitchen ticket prints first, before the bill (the bill is
+              // queued to print after the KOT closes). eBill's KOT is sent above.
+              let resolve!: (bill: DummyBillData) => void
+              const promise = new Promise<DummyBillData>((r) => {
+                resolve = r
+              })
+              billAfterKotRef.current = { promise, resolve }
+              setAutoPrintKot(true)
+              setPrintTicket({
+                ...saved,
+                customerName: customerInfo.name.trim() || saved.customerName,
+              })
+              // Said when the KOT starts printing, not after the rest of the save.
+              showToast(`KOT ${saved.kotNo} sent · printing KOT, then bill`)
             } catch (kotError) {
               showToast(
                 kotError instanceof Error
@@ -1988,7 +2022,7 @@ export default function Billing() {
           }
         }
         // Bill number must exist before settling.
-        await Promise.all([adoptBilled, billNoAndPrint])
+        await Promise.all([adoptBilled, billNoAndPrint, adoptEarlyKot])
         // "It's Paid": close the order as paid in full with the chosen method.
         if (itsPaid) {
           try {

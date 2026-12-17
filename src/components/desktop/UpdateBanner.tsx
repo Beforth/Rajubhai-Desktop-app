@@ -5,7 +5,7 @@ import { showToast } from '../../utils/toast'
 import { UpdateProgress } from './UpdateProgress'
 
 type Update = DesktopUpdate
-const STEPS = ['Download', 'Install', 'Reopen']
+const STEPS = ['fetch', 'apply', 'reopen']
 const mb = (bytes?: number) => (bytes ? `${(bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0)} MB` : '')
 type Pos = { x: number; y: number }
 
@@ -107,7 +107,7 @@ export function UpdateBanner() {
   function install() {
     setModal(true)
     setInstalling(true)
-    setTimeout(() => void window.desktop?.installUpdate(), 600)
+    setTimeout(() => void window.desktop?.installUpdate(), 150)
   }
 
   useEffect(() => {
@@ -161,11 +161,11 @@ export function UpdateBanner() {
         name="Rajubhai Billing"
         version={app.version}
         steps={STEPS}
-        step={installing ? 1 : downloading ? 0 : 1}
-        value={downloading ? (app.percent ?? 0) : installing ? null : 100}
+        step={installing ? 1 : 0}
+        value={installing ? null : downloading ? (app.percent ?? 0) : 100}
         message={
           installing
-            ? 'Installing files, the app will reopen by itself'
+            ? 'Installing files, then reopening'
             : downloading
               ? 'Downloading the update'
               : `Update ${app.version ?? ''} is downloaded and ready`

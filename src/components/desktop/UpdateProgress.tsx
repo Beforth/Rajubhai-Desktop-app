@@ -1,26 +1,27 @@
 import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Check } from 'lucide-react'
+
+const BARS = 36
 
 interface Props {
   name: string
   version?: string
-  /** Step labels, in order. */
+  /** Step names, in order, e.g. fetch / apply / reopen. */
   steps: string[]
   /** Index of the current step. */
   step: number
-  /** 0-100 for the current step, or null when the length is unknown (shows a moving bar). */
+  /** 0-100 for the current step, or null when the length is unknown (the bars sweep). */
   value: number | null
   message: string
-  /** Extra line under the bar, e.g. "12.4 MB of 85 MB". */
+  /** Small line under the message, e.g. "12 MB of 85 MB · 3 MB/s". */
   detail?: string
-  /** Buttons, when the update waits for the user. */
+  /** Buttons for when the update waits for the user. */
   children?: ReactNode
 }
 
 /**
- * Centered, blocking update window: nothing behind it can be clicked or typed into (the rest of the
- * page is made `inert`), so a bill cannot be touched while files are being replaced.
+ * Updater card (name → version, big monospace percent, segmented bar, step row) in a centered,
+ * blocking window: the rest of the page is made `inert`, so nothing behind it can be clicked or typed into.
  */
 export function UpdateProgress({ name, version, steps, step, value, message, detail, children }: Props) {
   useEffect(() => {
@@ -29,60 +30,72 @@ export function UpdateProgress({ name, version, steps, step, value, message, det
     return () => root?.removeAttribute('inert')
   }, [])
 
+  const pct = value === null ? null : Math.min(100, Math.max(0, Math.round(value)))
+  const lit = pct === null ? 0 : Math.round((pct / 100) * BARS)
+
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]">
+      <style>{'@keyframes upd-sweep{0%,100%{background-color:var(--color-line,#e5e7eb)}50%{background-color:var(--color-primary,#e11d2e)}}'}</style>
       <div
         role="alertdialog"
         aria-modal="true"
-        aria-label={`Updating ${name}`}
-        className="w-full max-w-md rounded-2xl border border-line bg-card p-6 shadow-2xl"
+        aria-label={`${name} update, ${steps[step] ?? ''} ${pct ?? ''}`}
+        className="relative w-[27rem] max-w-full overflow-hidden rounded-lg border border-line bg-card shadow-2xl"
       >
-        <div className="flex items-center gap-3">
-          <img src="/logo.png" alt="" className="size-11 rounded-xl object-contain" />
-          <div className="min-w-0">
-            <p className="text-base font-bold text-ink">Updating {name}</p>
-            {version ? <p className="text-xs text-muted">Version {version}</p> : null}
+        <span aria-hidden className="absolute inset-y-4 left-0 w-0.5 bg-primary" />
+        <div className="grid gap-5 px-6 pb-5 pt-5">
+          <div className="flex items-baseline justify-between gap-4">
+            <p className="text-lg text-muted">
+              {name}
+              {version ? (
+                <>
+                  {' '}
+                  <span aria-hidden>→</span> <span className="text-primary">v{version}</span>
+                </>
+              ) : null}
+            </p>
+            <span className="font-mono text-sm text-muted">{steps[step]}</span>
           </div>
-        </div>
 
-        <ol className="mt-5 flex items-center">
-          {steps.map((label, i) => {
-            const done = i < step
-            const now = i === step
-            return (
-              <li key={label} className="flex flex-1 items-center last:flex-none">
-                <span className="flex flex-col items-center gap-1">
-                  <span
-                    className={`flex size-6 items-center justify-center rounded-full text-xs font-bold ${
-                      done ? 'bg-primary text-white' : now ? 'border-2 border-primary text-primary' : 'border border-line text-muted'
-                    }`}
-                  >
-                    {done ? <Check size={14} /> : i + 1}
-                  </span>
-                  <span className={`text-[11px] font-semibold ${now ? 'text-ink' : 'text-muted'}`}>{label}</span>
+          <div className="flex items-end justify-between gap-4">
+            <p className="font-mono leading-none text-ink">
+              <span className="text-6xl tabular-nums">{pct === null ? '··' : String(pct).padStart(2, '0')}</span>
+              <span className="ml-2 text-sm text-muted">%</span>
+            </p>
+            <div className="pb-1 text-right text-sm text-muted">
+              <p>{message}</p>
+              {detail ? <p className="mt-0.5 text-xs">{detail}</p> : null}
+            </div>
+          </div>
+
+          <div aria-hidden className="flex h-8 items-end justify-between gap-[3px]">
+            {Array.from({ length: BARS }, (_, i) => (
+              <span
+                key={i}
+                style={{
+                  height: `${55 + ((i * 7) % 5) * 11}%`,
+                  ...(pct === null ? { animation: 'upd-sweep 1.1s ease-in-out infinite', animationDelay: `${i * 30}ms` } : {}),
+                }}
+                className={`flex-1 rounded-[1px] transition-colors duration-200 ${pct !== null ? (i < lit ? 'bg-primary' : 'bg-line') : ''}`}
+              />
+            ))}
+          </div>
+
+          <ol className="flex justify-between font-mono text-sm">
+            {steps.map((s, i) => (
+              <li key={s} aria-current={i === step ? 'step' : undefined} className={`flex items-center gap-2.5 ${i === step ? 'text-ink' : 'text-muted'}`}>
+                <span aria-hidden className={`grid size-4 place-content-center ${i === step ? 'rounded-[2px] border border-primary' : ''}`}>
+                  <span className={`size-2 ${i <= step ? 'bg-ink' : 'bg-line'}`} />
                 </span>
-                {i < steps.length - 1 ? <span className={`mx-2 mb-4 h-0.5 flex-1 rounded ${done ? 'bg-primary' : 'bg-line'}`} /> : null}
+                {s}
               </li>
-            )
-          })}
-        </ol>
-
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-page">
-          <div
-            className={`h-full rounded-full bg-primary transition-[width] duration-200 ${value === null ? 'w-full animate-pulse' : ''}`}
-            style={value === null ? undefined : { width: `${value}%` }}
-          />
+            ))}
+          </ol>
         </div>
-        <div className="mt-2 flex items-baseline justify-between gap-3 text-sm">
-          <span className="font-medium text-ink">{message}</span>
-          {value !== null ? <span className="font-semibold text-ink">{value}%</span> : null}
-        </div>
-        {detail ? <p className="mt-0.5 text-xs text-muted">{detail}</p> : null}
-
         {children ? (
-          <div className="mt-5 flex justify-end gap-2">{children}</div>
+          <div className="flex justify-end gap-2 border-t border-line px-6 py-3">{children}</div>
         ) : (
-          <p className="mt-4 text-xs text-muted">Please wait. Billing is paused until the update is done.</p>
+          <p className="border-t border-line py-3 text-center text-xs text-muted">Please wait. Billing is paused until the update is done.</p>
         )}
       </div>
     </div>,

@@ -26,6 +26,22 @@ export interface DesktopOffline {
   accountVerify: (username: string, password: string) => Promise<unknown>
 }
 
+/** One update event. Sizes are bytes; `total`/`transferred`/`speed` come from the running download. */
+export interface DesktopUpdate {
+  kind?: 'ui'
+  state: 'downloading' | 'ready'
+  version?: string
+  percent?: number
+  /** Full installer size. */
+  size?: number
+  /** Bytes the download really needs (less than `size` when only changed blocks are fetched). */
+  total?: number
+  transferred?: number
+  speed?: number
+  /** Set when a Windows notification was clicked: open the update window. */
+  open?: boolean
+}
+
 export interface DesktopApi {
   /** POS server address chosen for this computer. */
   apiUrl: string
@@ -39,7 +55,7 @@ export interface DesktopApi {
    * A newer release is downloading or ready. `kind: 'ui'` is a screens-only update (apply = reload the
    * page); otherwise it is a full app update (install = restart). Returns an unsubscribe.
    */
-  onUpdate: (cb: (u: { kind?: 'ui'; state: 'downloading' | 'ready'; version?: string; percent?: number }) => void) => () => void
+  onUpdate: (cb: (u: DesktopUpdate) => void) => () => void
   installUpdate: () => Promise<void>
   applyUiUpdate: () => Promise<void>
   /** Look for a full app update and a screens update now. */

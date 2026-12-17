@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, net, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, net, Notification, protocol, session, shell } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -136,20 +136,43 @@ function createWindow() {
 function startAutoUpdate() {
   if (!app.isPackaged) return
   let version: string | undefined
-  const tell = (state: string, percent?: number) => mainWindow?.webContents.send('desktop:update', { state, version, percent })
+  let size: number | undefined // bytes of the full installer
+  const tell = (state: string, extra: Record<string, number | undefined> = {}) =>
+    mainWindow?.webContents.send('desktop:update', { state, version, size, ...extra })
+  app.setAppUserModelId('com.rajubhai.billing') // Windows needs it to show notifications for the installed app
+  // Windows notification, only when the app is not in front (in front, the in-app message does the job).
+  const notify = (body: string, openUpdate: boolean) => {
+    if (!Notification.isSupported() || mainWindow?.isFocused()) return
+    const n = new Notification({ title: 'Rajubhai Billing', body, icon: path.join(import.meta.dirname, '..', 'public', 'logo.png') })
+    n.on('click', () => {
+      if (!mainWindow) return
+      if (mainWindow.isMinimized()) mainWindow.restore()
+      mainWindow.show()
+      mainWindow.focus()
+      if (openUpdate) mainWindow.webContents.send('desktop:update', { state: 'ready', version, open: true })
+    })
+    n.show()
+  }
   autoUpdater.autoDownload = true
   autoUpdater.autoInstallOnAppQuit = true
   autoUpdater.on('update-available', (i) => {
     version = i.version
-    tell('downloading', 0)
+    size = i.files?.[0]?.size
+    tell('downloading', { percent: 0 })
+    notify(`Update ${i.version} is available and is downloading.`, false)
   })
-  autoUpdater.on('download-progress', (p) => tell('downloading', Math.round(p.percent)))
+  // `total` is what is actually downloaded: with the blockmap it is only the changed blocks.
+  autoUpdater.on('download-progress', (p) =>
+    tell('downloading', { percent: Math.round(p.percent), transferred: p.transferred, total: p.total, speed: p.bytesPerSecond }),
+  )
   autoUpdater.on('update-downloaded', (i) => {
     version = i.version
     tell('ready')
+    notify(`Update ${i.version} is ready. Click to restart and install it.`, true)
   })
   autoUpdater.on('error', (e) => console.warn('auto-update failed:', e?.message ?? e)) // offline is normal
-  ipcMain.handle('desktop:update:install', () => autoUpdater.quitAndInstall())
+  // Silent install, then reopen: no installer window, the app just closes and comes back.
+  ipcMain.handle('desktop:update:install', () => autoUpdater.quitAndInstall(true, true))
   const check = () => void autoUpdater.checkForUpdates().catch(() => undefined)
   setTimeout(check, 15_000)
   setInterval(check, 4 * 60 * 60 * 1000)

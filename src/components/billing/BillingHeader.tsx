@@ -87,7 +87,8 @@ export function BillingHeader({
     if (!window.desktop) return
     showToast('Checking for updates…', undefined, 'info')
     const found = await window.desktop.checkForUpdates()
-    if (found === 'app' || found === 'ui') showToast('Update found', 'It is downloading. A note at the bottom right shows progress.', 'success')
+    if (found === 'app') window.dispatchEvent(new Event('desktop:update-modal')) // the update window takes over
+    else if (found === 'ui') showToast('Update found', 'It is downloading. A note at the bottom right shows progress.', 'success')
     else if (found === 'latest') showToast('You are up to date', 'This is the latest version.', 'success')
     else if (found === 'dev') showToast('Updates are off in the development build', undefined, 'info')
     else showToast('Could not check for updates', 'Check the internet connection and try again.', 'danger')

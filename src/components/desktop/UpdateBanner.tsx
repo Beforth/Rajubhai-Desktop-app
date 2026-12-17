@@ -106,7 +106,9 @@ export function UpdateBanner() {
       })
       return
     }
-    showToast(`Update ${u.version} is available`, u.size ? `${mb(u.size)} installer, only the changed parts download.` : 'A newer version is ready to download.', 'info', undefined, undefined, {
+    showToast(
+      `Update ${u.version} is available`,
+      !u.size ? 'A newer version is ready to download.' : u.fast ? `${mb(u.size)} update. The app reopens in a few seconds.` : `Update size: up to ${mb(u.size)}, usually much less (only the changed parts download).`, 'info', undefined, undefined, {
       sticky: true,
       actions: [
         { label: 'Update now', onClick: () => void window.dispatchEvent(new Event('desktop:update-download')) },
@@ -128,7 +130,7 @@ export function UpdateBanner() {
           return
         }
         if (u.state === 'error') {
-          showToast('Update failed', 'Check the internet connection, then try again.', 'danger')
+          showToast('Update failed', u.message || 'Check the internet connection, then try again.', 'danger')
           setInstalling(false)
           setModal(false)
           setApp((p) => (p ? { ...p, state: 'available', percent: 0 } : p))
@@ -245,12 +247,12 @@ export function UpdateBanner() {
         : target.state === 'downloading' || eased < 100
           ? 'downloading'
           : 'ready'
-    const sizeLine = target.size ? `Download size: ${mb(target.size)}` : ''
+    const sizeLine = target.size ? `Update size: ${target.fast ? '' : 'up to '}${mb(target.size)}` : ''
     const detail = screens
       ? ''
       : phase === 'downloading' && target.transferred && target.total
         ? `${mb(target.transferred)} of ${mb(target.total)}${target.speed ? ` · ${mb(target.speed)}/s` : ''}${
-            target.size && target.total < target.size * 0.9 ? ` (only the changed parts of the ${mb(target.size)} installer)` : ''
+            target.size && target.total < target.size * 0.9 ? ` (only the changed parts of the ${mb(target.size)} update)` : ''
           }`
         : sizeLine
     const message = {

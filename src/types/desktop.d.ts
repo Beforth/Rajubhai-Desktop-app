@@ -32,8 +32,12 @@ export interface DesktopUpdate {
   state: 'available' | 'downloading' | 'ready' | 'error'
   version?: string
   percent?: number
-  /** Full installer size. */
+  /** What "Update now" downloads: the fast-update package, else (at most) the full installer. */
   size?: number
+  /** True when the update is the small package and a restart takes seconds. */
+  fast?: boolean
+  /** Why an update failed, to show the cashier. */
+  message?: string
   /** Bytes the download really needs (less than `size` when only changed blocks are fetched). */
   total?: number
   transferred?: number

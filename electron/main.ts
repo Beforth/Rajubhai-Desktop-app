@@ -142,9 +142,11 @@ function startAutoUpdate() {
     }
   }
   let holdChecks = false // true while an update is downloading or waiting to install
+  let offer: ShellOffer | null = null // the fast update for the version found, if the release has one
+  let shellReady = false
   let pending: Record<string, unknown> | null = null // an update the cashier has not dealt with yet
-  const tell = (state: string, extra: Record<string, number | undefined> = {}) => {
-    const payload = { state, version, size, ...extra }
+  const tell = (state: string, extra: Record<string, number | string | boolean | undefined> = {}) => {
+    const payload = { state, version, size, fast: !!offer, ...extra }
     if (state === 'available' || state === 'ready') pending = payload
     mainWindow?.webContents.send('desktop:update', payload)
   }
@@ -180,8 +182,6 @@ function startAutoUpdate() {
   autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = true
   // A fast update (just the program files, then a few seconds to reopen) when the release has one.
-  let offer: ShellOffer | null = null
-  let shellReady = false
   autoUpdater.on('update-available', async (i) => {
     version = i.version
     size = i.files?.[0]?.size
@@ -192,9 +192,11 @@ function startAutoUpdate() {
     notify(`Update ${i.version} is available. Open the app to update.`, true)
   })
   // `total` is what is actually downloaded: with the blockmap it is only the changed blocks.
-  autoUpdater.on('download-progress', (p) =>
-    tell('downloading', { percent: Math.round(p.percent), transferred: p.transferred, total: p.total, speed: p.bytesPerSecond }),
-  )
+  let gotProgress = false
+  autoUpdater.on('download-progress', (p) => {
+    gotProgress = true
+    tell('downloading', { percent: Math.round(p.percent), transferred: p.transferred, total: p.total, speed: p.bytesPerSecond })
+  })
   autoUpdater.on('update-downloaded', (i) => {
     version = i.version
     log(`update downloaded ${i.version}`)
@@ -204,9 +206,9 @@ function startAutoUpdate() {
   })
   autoUpdater.on('error', (e) => {
     console.warn('auto-update failed:', e?.message ?? e) // offline is normal
-    log(`error: ${e?.message ?? e}`)
+    log(`error: ${e?.stack ?? e?.message ?? e}`)
     holdChecks = false
-    tell('error')
+    tell('error', { message: String(e?.message ?? e).split('\n')[0].slice(0, 160) })
   })
   ipcMain.handle('desktop:update:download', () => {
     holdChecks = true // no new check while this one downloads
@@ -228,12 +230,25 @@ function startAutoUpdate() {
           log(`shell download failed: ${e?.message ?? e}`)
           holdChecks = false
           offer = null // the next try uses the installer
-          tell('error')
+          tell('error', { message: String(e?.message ?? e).slice(0, 160) })
         })
     }
-    return void autoUpdater.downloadUpdate().catch(() => {
+    // Installer path. Say so if nothing arrives, instead of leaving the window at 0%.
+    log(`download requested ${version}`)
+    gotProgress = false
+    const stall = setTimeout(() => {
+      if (gotProgress) return
+      log('download stalled: no data in 60 s')
       holdChecks = false
-    })
+      tell('error', { message: 'No answer from the update server. Check the internet and try again.' })
+    }, 60_000)
+    return void autoUpdater
+      .downloadUpdate()
+      .catch((e) => {
+        log(`downloadUpdate rejected: ${e?.stack ?? e}`)
+        holdChecks = false
+      })
+      .finally(() => clearTimeout(stall))
   })
   ipcMain.handle('desktop:update:install', () => {
     if (shellReady) {

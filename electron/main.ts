@@ -2,7 +2,11 @@ import { app, BrowserWindow, ipcMain, Menu, net, protocol, session, shell } from
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import electronUpdater from 'electron-updater'
 import { registerOfflineIpc } from './offlineDb.js'
+import { checkUi, getUiRoot, initUi, registerUiIpc, startUiUpdate, type UiUpdate } from './uiUpdate.js'
+
+const { autoUpdater } = electronUpdater
 
 type PrintJob = 'bill' | 'kot' | 'report'
 
@@ -125,16 +129,59 @@ function createWindow() {
   })
 }
 
+// ---- auto-update (installed builds only; GitHub releases) -------------------------------------
+// Downloads a newer release in the background and tells the page. It never restarts by itself,
+// since a bill may be open: the cashier taps "Restart now", or it installs the next time the app quits.
+
+function startAutoUpdate() {
+  if (!app.isPackaged) return
+  let version: string | undefined
+  const tell = (state: string, percent?: number) => mainWindow?.webContents.send('desktop:update', { state, version, percent })
+  autoUpdater.autoDownload = true
+  autoUpdater.autoInstallOnAppQuit = true
+  autoUpdater.on('update-available', (i) => {
+    version = i.version
+    tell('downloading', 0)
+  })
+  autoUpdater.on('download-progress', (p) => tell('downloading', Math.round(p.percent)))
+  autoUpdater.on('update-downloaded', (i) => {
+    version = i.version
+    tell('ready')
+  })
+  autoUpdater.on('error', (e) => console.warn('auto-update failed:', e?.message ?? e)) // offline is normal
+  ipcMain.handle('desktop:update:install', () => autoUpdater.quitAndInstall())
+  const check = () => void autoUpdater.checkForUpdates().catch(() => undefined)
+  setTimeout(check, 15_000)
+  setInterval(check, 4 * 60 * 60 * 1000)
+}
+
+/** "Check for updates" button: look for both kinds now and say what was found. */
+function registerUpdateCheck(send: (u: UiUpdate) => void) {
+  ipcMain.handle('desktop:update:check', async (): Promise<'dev' | 'app' | 'ui' | 'latest' | 'error'> => {
+    if (!app.isPackaged) return 'dev'
+    let failed = false
+    try {
+      if ((await autoUpdater.checkForUpdates())?.isUpdateAvailable) return 'app'
+    } catch {
+      failed = true
+    }
+    const ui = await checkUi(send)
+    if (ui === 'found') return 'ui'
+    return failed || ui === 'error' ? 'error' : 'latest'
+  })
+}
+
 // ---- app:// serves the built web app; any unknown path falls back to index.html (SPA) --------
 
 function registerAppProtocol() {
   protocol.handle('app', (request) => {
-    const requested = path.resolve(DIST, '.' + decodeURIComponent(new URL(request.url).pathname))
-    if (requested !== DIST && !requested.startsWith(DIST + path.sep)) {
+    const base = getUiRoot()
+    const requested = path.resolve(base, '.' + decodeURIComponent(new URL(request.url).pathname))
+    if (requested !== base && !requested.startsWith(base + path.sep)) {
       return new Response('Forbidden', { status: 403 })
     }
     const isFile = fs.existsSync(requested) && fs.statSync(requested).isFile()
-    return net.fetch(pathToFileURL(isFile ? requested : path.join(DIST, 'index.html')).toString())
+    return net.fetch(pathToFileURL(isFile ? requested : path.join(base, 'index.html')).toString())
   })
 }
 
@@ -219,10 +266,16 @@ if (!app.requestSingleInstanceLock()) {
   })
   void app.whenReady().then(() => {
     Menu.setApplicationMenu(null)
+    initUi(DIST)
     registerIpc()
+    registerUiIpc(() => mainWindow?.webContents.reloadIgnoringCache())
     registerAppProtocol()
     rewriteOriginForServer()
     createWindow()
+    startAutoUpdate()
+    const sendUpdate = (u: UiUpdate) => mainWindow?.webContents.send('desktop:update', u)
+    startUiUpdate(sendUpdate)
+    registerUpdateCheck(sendUpdate)
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
     })

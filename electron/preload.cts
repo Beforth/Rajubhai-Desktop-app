@@ -12,6 +12,15 @@ contextBridge.exposeInMainWorld('desktop', {
   saveSettings: (settings: unknown) => ipcRenderer.invoke('desktop:settings:set', settings),
   print: (job: PrintJob) => ipcRenderer.invoke('desktop:print', job),
   testPrint: (job: PrintJob) => ipcRenderer.invoke('desktop:test-print', job),
+  onUpdate: (cb: (u: { kind?: string; state: string; version?: string; percent?: number }) => void) => {
+    const handler = (_e: unknown, u: { kind?: string; state: string; version?: string; percent?: number }) => cb(u)
+    ipcRenderer.on('desktop:update', handler)
+    return () => ipcRenderer.removeListener('desktop:update', handler)
+  },
+  installUpdate: () => ipcRenderer.invoke('desktop:update:install'),
+  checkForUpdates: () => ipcRenderer.invoke('desktop:update:check'),
+  applyUiUpdate: () => ipcRenderer.invoke('desktop:ui:apply'),
+  uiReady: () => ipcRenderer.invoke('desktop:ui:ok'),
   offline: {
     get: (ns: string, k: string) => ipcRenderer.invoke('offline:get', ns, k),
     set: (ns: string, k: string, value: unknown) => ipcRenderer.invoke('offline:set', ns, k, value),

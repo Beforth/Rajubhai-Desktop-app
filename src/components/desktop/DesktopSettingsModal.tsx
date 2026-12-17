@@ -18,7 +18,7 @@ const field =
   'mt-1 h-10 w-full rounded-lg border border-line bg-card px-3 text-sm text-ink outline-none focus:border-primary'
 
 /**
- * Desktop app only. `server` (login page) edits the POS server address; `printers`
+ * Desktop app only. `server` (Operations → Server Address, Super Admin only) edits the POS server address; `printers`
  * (Operations → Bill / KOT Print) picks which Windows printer prints each job.
  */
 export function DesktopSettingsModal({

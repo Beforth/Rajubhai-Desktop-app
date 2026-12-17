@@ -1,3 +1,4 @@
+import { showToast } from '../../utils/toast'
 import { Fragment, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -12,6 +13,7 @@ import {
   Armchair,
   Grid2x2,
   Home,
+  CloudDownload,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -88,6 +90,15 @@ export function BillingHeader({
   // admin-only cross-links below keep rendering whenever this block does.
   const canSeeHome = isAdmin || isCashierUser(user)
   const { billingDrawerOpen, setBillingDrawerOpen } = useChrome()
+  const checkForUpdates = async () => {
+    if (!window.desktop) return
+    showToast('Checking for updates…', undefined, 'info')
+    const found = await window.desktop.checkForUpdates()
+    if (found === 'app' || found === 'ui') showToast('Update found', 'It is downloading. A note at the bottom right shows progress.', 'success')
+    else if (found === 'latest') showToast('You are up to date', 'This is the latest version.', 'success')
+    else if (found === 'dev') showToast('Updates are off in the development build', undefined, 'info')
+    else showToast('Could not check for updates', 'Check the internet connection and try again.', 'danger')
+  }
   const [profileOpen, setProfileOpen] = useState(false)
 
   const [storeInfoOpen, setStoreInfoOpen] = useState(false)
@@ -273,20 +284,10 @@ export function BillingHeader({
                     },
                   ]
                 : []),
-              // It goes to *this* user's landing screen, so a cashier reaches
-              // All Orders exactly as login leaves them, while an admin keeps
-              // the dashboard. `/dashboard` itself is unmapped (admin-only), so
-              // hard-coding it here would bounce everyone else. A plain biller
-              // and a captain get no Home entry at all (`canSeeHome`).
-              ...(canSeeHome
-                ? [
-                    {
-                      icon: Home,
-                      label: isAdmin ? 'Admin Dashboard' : 'Home',
-                      onClick: () => navigate(homePath()),
-                    },
-                  ]
-                : []),
+              // Desktop app: replaces the old Home / Admin Dashboard icon (both
+              // are still in the side menu). Looks for a full app update and a
+              // screens-only update; the banner then offers Restart / Reload.
+              { icon: CloudDownload, label: 'Check for updates', onClick: checkForUpdates },
               {
                 icon: Bell,
                 label: unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications',

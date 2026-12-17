@@ -35,6 +35,17 @@ export interface DesktopApi {
   print: (job: PrintJob) => Promise<{ ok: boolean; reason?: string }>
   testPrint: (job: PrintJob) => Promise<{ ok: boolean; reason?: string }>
   offline: DesktopOffline
+  /**
+   * A newer release is downloading or ready. `kind: 'ui'` is a screens-only update (apply = reload the
+   * page); otherwise it is a full app update (install = restart). Returns an unsubscribe.
+   */
+  onUpdate: (cb: (u: { kind?: 'ui'; state: 'downloading' | 'ready'; version?: string; percent?: number }) => void) => () => void
+  installUpdate: () => Promise<void>
+  applyUiUpdate: () => Promise<void>
+  /** Look for a full app update and a screens update now. */
+  checkForUpdates: () => Promise<'dev' | 'app' | 'ui' | 'latest' | 'error'>
+  /** Tell the shell the page rendered, so a downloaded screens bundle is kept. */
+  uiReady: () => Promise<void>
 }
 
 declare global {

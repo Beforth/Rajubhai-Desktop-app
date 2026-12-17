@@ -32,18 +32,17 @@ jobs:
       - name: Package installer
         # bash: PowerShell splits the dotted -c.extraMetadata arg
         shell: bash
-        run: npx electron-builder --win --publish never "-c.extraMetadata.posApiUrl=$POS_API_URL"
+        # On a v* tag, electron-builder also uploads the installer plus latest.yml to the GitHub
+        # release; installed apps read latest.yml to update themselves.
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then PUBLISH=always; else PUBLISH=never; fi
+          npx electron-builder --win --publish "$PUBLISH" "-c.extraMetadata.posApiUrl=$POS_API_URL"
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/upload-artifact@v4
         with:
           name: rajubhai-billing-windows
           path: release/*.exe
           if-no-files-found: error
-
-      - name: Attach to GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: release/*.exe

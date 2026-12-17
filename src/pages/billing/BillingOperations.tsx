@@ -24,6 +24,7 @@ import {
   Receipt,
   RefreshCw,
   ScrollText,
+  Server,
   Settings,
   Sun,
   ToggleRight,
@@ -37,6 +38,7 @@ import {
 import { useAuth } from '../../auth/AuthContext'
 import { BillingHeader } from '../../components/billing/BillingHeader'
 import { DualScreenDrawer } from '../../components/billing/DualScreenDrawer'
+import { DesktopSettingsModal } from '../../components/desktop/DesktopSettingsModal'
 import { useNewOrder } from '../../state/useNewOrder'
 
 interface OperationTile {
@@ -45,7 +47,9 @@ interface OperationTile {
   description: string
   icon: LucideIcon
   /** Opens this settings drawer instead of navigating to `to`. */
-  drawer?: 'dual-screen'
+  drawer?: 'dual-screen' | 'server-address'
+  /** Shown to Super Admins only (and not checked against route permissions). */
+  superAdminOnly?: boolean
 }
 
 interface OperationSection {
@@ -224,6 +228,14 @@ const SECTIONS: OperationSection[] = [
     title: 'System Settings',
     tiles: [
       {
+        to: '#server-address',
+        label: 'Server Address',
+        description: 'The POS server this computer connects to.',
+        icon: Server,
+        drawer: 'server-address',
+        superAdminOnly: true,
+      },
+      {
         to: '/billing/biller-profiles',
         label: 'Billing User Profile',
         description: 'Your name, photo and account details.',
@@ -277,7 +289,7 @@ function TileLink({
   onOpenDrawer,
 }: {
   tile: OperationTile
-  onOpenDrawer: (drawer: 'dual-screen') => void
+  onOpenDrawer: (drawer: 'dual-screen' | 'server-address') => void
 }) {
   const Icon = tile.icon
   const content = (
@@ -313,13 +325,14 @@ function TileLink({
 export default function BillingOperations() {
   const navigate = useNavigate()
   const { startNewOrder } = useNewOrder()
-  const { canAccess } = useAuth()
+  const { canAccess, isSuperAdmin } = useAuth()
   const [billNo, setBillNo] = useState('')
   const [dualScreenOpen, setDualScreenOpen] = useState(false)
+  const [serverOpen, setServerOpen] = useState(false)
 
   const sections = SECTIONS.map((section) => ({
     ...section,
-    tiles: section.tiles.filter(({ to }) => canAccess(to)),
+    tiles: section.tiles.filter((tile) => (tile.superAdminOnly ? isSuperAdmin : canAccess(tile.to))),
   })).filter((section) => section.tiles.length > 0)
 
   return (
@@ -354,7 +367,7 @@ export default function BillingOperations() {
                       <TileLink
                         key={tile.to}
                         tile={tile}
-                        onOpenDrawer={() => setDualScreenOpen(true)}
+                        onOpenDrawer={(drawer) => (drawer === 'server-address' ? setServerOpen(true) : setDualScreenOpen(true))}
                       />
                     ))}
                   </div>
@@ -370,6 +383,7 @@ export default function BillingOperations() {
         open={dualScreenOpen}
         onClose={() => setDualScreenOpen(false)}
       />
+      {serverOpen ? <DesktopSettingsModal mode="server" onClose={() => setServerOpen(false)} /> : null}
     </div>
   )
 }

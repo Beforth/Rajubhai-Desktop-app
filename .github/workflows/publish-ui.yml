@@ -1,0 +1,44 @@
+name: Publish screens update
+
+# Screens-only update: no installer. Installed apps fetch it from the rolling `ui-latest` release,
+# download it (a few hundred KB) and offer "Reload now". Push a tag `ui-vX.Y.Z` (X.Y.Z must be
+# higher than the installed app's version). If the change needs new Electron code (preload/IPC),
+# bump `shellApi` in package.json and ship a normal `vX.Y.Z` installer release instead.
+on:
+  push:
+    tags: ['ui-v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Screens version X.Y.Z
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:web
+      - name: Pack
+        run: |
+          VERSION="${{ inputs.version }}"
+          if [ -z "$VERSION" ]; then VERSION="${GITHUB_REF_NAME#ui-v}"; fi
+          node scripts/pack-ui.mjs "$VERSION"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ui-latest
+          name: Screens update (rolling)
+          prerelease: true
+          make_latest: 'false'
+          files: |
+            ui-out/ui-bundle.json.gz
+            ui-out/ui-manifest.json

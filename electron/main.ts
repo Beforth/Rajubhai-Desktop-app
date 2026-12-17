@@ -145,6 +145,7 @@ function startAutoUpdate() {
       /* logging must never break updating */
     }
   }
+  let holdChecks = false // true while an update is downloading or waiting to install
   let pending: Record<string, unknown> | null = null // an update the cashier has not dealt with yet
   const tell = (state: string, extra: Record<string, number | undefined> = {}) => {
     const payload = { state, version, size, ...extra }
@@ -190,20 +191,39 @@ function startAutoUpdate() {
   autoUpdater.on('update-downloaded', (i) => {
     version = i.version
     log(`update downloaded ${i.version}`)
+    holdChecks = true
     tell('ready')
     notify(`Update ${i.version} is downloaded. Click to install it.`, true)
   })
   autoUpdater.on('error', (e) => {
     console.warn('auto-update failed:', e?.message ?? e) // offline is normal
     log(`error: ${e?.message ?? e}`)
+    holdChecks = false
     tell('error')
   })
-  ipcMain.handle('desktop:update:download', () => void autoUpdater.downloadUpdate().catch(() => undefined))
+  ipcMain.handle('desktop:update:download', () => {
+    holdChecks = true // no new check while this one downloads
+    return void autoUpdater.downloadUpdate().catch(() => {
+      holdChecks = false
+    })
+  })
   // Silent install, then reopen: no installer window, the app just closes and comes back.
   ipcMain.handle('desktop:update:install', () => autoUpdater.quitAndInstall(true, true))
-  const check = () => void autoUpdater.checkForUpdates().catch(() => undefined)
-  setTimeout(check, 15_000)
-  setInterval(check, 4 * 60 * 60 * 1000)
+  // Look often, so an update shows up within minutes of being published without anyone clicking
+  // anything: shortly after start, every 10 minutes, and when the app window comes back to the front
+  // (at most once every 2 minutes). Nothing is downloaded by a check, only the toast is shown.
+  let lastCheck = 0
+  const check = (reason: string) => {
+    if (holdChecks) return
+    lastCheck = Date.now()
+    log(`check (${reason})`)
+    void autoUpdater.checkForUpdates().catch(() => undefined)
+  }
+  setTimeout(() => check('start'), 10_000)
+  setInterval(() => check('timer'), 10 * 60 * 1000)
+  mainWindow?.on('focus', () => {
+    if (Date.now() - lastCheck > 2 * 60 * 1000) check('focus')
+  })
 }
 
 /** "Check for updates" button: look for both kinds now and say what was found. */

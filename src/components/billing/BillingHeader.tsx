@@ -12,7 +12,6 @@ import {
   CookingPot,
   Armchair,
   Grid2x2,
-  Home,
   CloudDownload,
   LayoutDashboard,
   LogOut,
@@ -35,7 +34,6 @@ import {
 import { useAuth } from '../../auth/AuthContext'
 import { useChrome } from '../../state/ChromeContext'
 import { ChangelogModal } from '../layout/ChangelogModal'
-import { isCashierUser } from '../../auth/routePermissions'
 import { BrandLogo } from '../brand/BrandLogo'
 import { HoldIcon } from '../icons/HoldIcon'
 import { InstallAppButton } from '../common/InstallAppButton'
@@ -83,12 +81,7 @@ export function BillingHeader({
 }: BillingHeaderProps) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const { logout, user, isAdmin, canAccess, homePath, outletId } = useAuth()
-  // The Home entry is a counter-role affordance: an admin (whose landing is the
-  // dashboard) and a cashier (whose landing is All Orders) get it, a plain
-  // biller and a captain do not. `isAdmin` implies `canSeeHome`, so the
-  // admin-only cross-links below keep rendering whenever this block does.
-  const canSeeHome = isAdmin || isCashierUser(user)
+  const { logout, user, canAccess, outletId } = useAuth()
   const { billingDrawerOpen, setBillingDrawerOpen } = useChrome()
   const checkForUpdates = async () => {
     if (!window.desktop) return
@@ -618,33 +611,6 @@ export function BillingHeader({
                   <InstallAppButton />
                 </li>
 
-                {canSeeHome ? (
-                  <>
-                    <li className="my-2 border-t border-line" />
-                    {isAdmin ? (
-                      <li>
-                        <Link
-                          to="/captain-orders"
-                          onClick={closeDrawer}
-                          className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-ink hover:bg-page"
-                        >
-                          <ChefHat size={18} className="text-muted" />
-                          Captain Orders
-                        </Link>
-                      </li>
-                    ) : null}
-                    <li>
-                      <Link
-                        to={homePath()}
-                        onClick={closeDrawer}
-                        className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-ink hover:bg-page"
-                      >
-                        <Home size={18} className="text-muted" />
-                        {isAdmin ? 'Admin Dashboard' : 'Home'}
-                      </Link>
-                    </li>
-                  </>
-                ) : null}
 
                 <li className="my-2 border-t border-line" />
 

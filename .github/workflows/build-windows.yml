@@ -32,17 +32,27 @@ jobs:
       - name: Package installer
         # bash: PowerShell splits the dotted -c.extraMetadata arg
         shell: bash
-        # On a v* tag, electron-builder also uploads the installer plus latest.yml to the GitHub
-        # release; installed apps read latest.yml to update themselves.
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then PUBLISH=always; else PUBLISH=never; fi
-          npx electron-builder --win --publish "$PUBLISH" "-c.extraMetadata.posApiUrl=$POS_API_URL"
+        # --publish never: electron-builder's own GitHub publish leaves a DRAFT release (and can
+        # create two). The release step below publishes the files instead. latest.yml and the
+        # .blockmap are still written to release/ because the app config has a publish provider.
+        run: npx electron-builder --win --publish never "-c.extraMetadata.posApiUrl=$POS_API_URL"
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/upload-artifact@v4
         with:
           name: rajubhai-billing-windows
           path: release/*.exe
           if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: false
+          # Installed apps read latest.yml, then fetch the installer (only the changed blocks, via the .blockmap).
+          files: |
+            release/*.exe
+            release/*.exe.blockmap
+            release/latest.yml
+          fail_on_unmatched_files: true

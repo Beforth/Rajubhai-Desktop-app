@@ -2,11 +2,11 @@
   "name": "rajubhai-billing-desktop",
   "productName": "Rajubhai Billing",
   "private": true,
-  "version": "1.0.14",
+  "version": "1.0.15",
   "description": "Rajubhai POS billing panel as a Windows desktop app with silent printing",
   "author": "Rajubhai",
   "type": "module",
-  "main": "dist-electron/main.js",
+  "main": "dist-electron/boot.js",
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build:web": "tsc -b && vite build",
@@ -71,5 +71,6 @@
     "typescript": "~6.0.2",
     "vite": "^8.2.0"
   },
-  "shellApi": 2
+  "shellApi": 2,
+  "installerApi": 1
 }

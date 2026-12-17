@@ -5,6 +5,8 @@ import { pathToFileURL } from 'node:url'
 import electronUpdater from 'electron-updater'
 import { registerOfflineIpc } from './offlineDb.js'
 import { checkUi, getUiRoot, initUi, registerUiIpc, startUiUpdate, type UiUpdate } from './uiUpdate.js'
+import { baseDist, baseVersion } from './base.js'
+import { downloadShell, findShellUpdate, type ShellOffer } from './shellUpdate.js'
 
 const { autoUpdater } = electronUpdater
 
@@ -20,15 +22,9 @@ interface Settings {
 }
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL
-const DIST = path.resolve(import.meta.dirname, '..', 'dist')
 const JOBS: PrintJob[] = ['bill', 'kot', 'report']
 
-// The new-order ring must start with no click, so drop Chromium's autoplay restriction.
-app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
-
-protocol.registerSchemesAsPrivileged([
-  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
-])
+// The app:// scheme and the autoplay switch are set in boot.ts (they must come before the app is ready).
 
 // ---- settings (userData/settings.json) -------------------------------------------------------
 
@@ -101,7 +97,7 @@ function createWindow() {
     show: false,
     autoHideMenuBar: true,
     title: 'Rajubhai Billing',
-    icon: path.join(import.meta.dirname, '..', 'public', 'logo.png'),
+    icon: path.join(baseDist(), 'logo.png'),
     webPreferences: {
       preload: path.join(import.meta.dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -156,14 +152,20 @@ function startAutoUpdate() {
   mainWindow?.webContents.on('did-finish-load', () => {
     if (pending) setTimeout(() => mainWindow?.webContents.send('desktop:update', pending), 1500)
   })
-  log(`start v${app.getVersion()}`)
+  log(`start v${baseVersion()}`)
+  // electron-updater compares against the installed file's version; a downloaded shell is newer.
+  if (baseVersion() !== app.getVersion()) {
+    const updater = autoUpdater as unknown as { currentVersion: object }
+    const SemVer = updater.currentVersion.constructor as new (v: string) => object
+    updater.currentVersion = new SemVer(baseVersion())
+  }
   autoUpdater.on('checking-for-update', () => log('checking'))
   autoUpdater.on('update-not-available', (i) => log(`up to date (latest ${i.version})`))
   app.setAppUserModelId('com.rajubhai.billing') // Windows needs it to show notifications for the installed app
   // Windows notification, only when the app is not in front (in front, the in-app message does the job).
   const notify = (body: string, openUpdate: boolean) => {
     if (!Notification.isSupported() || mainWindow?.isFocused()) return
-    const n = new Notification({ title: 'Rajubhai Billing', body, icon: path.join(import.meta.dirname, '..', 'public', 'logo.png') })
+    const n = new Notification({ title: 'Rajubhai Billing', body, icon: path.join(baseDist(), 'logo.png') })
     n.on('click', () => {
       if (!mainWindow) return
       if (mainWindow.isMinimized()) mainWindow.restore()
@@ -177,10 +179,15 @@ function startAutoUpdate() {
   // itself when the app is closed, so the next start is already the new version.
   autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = true
-  autoUpdater.on('update-available', (i) => {
+  // A fast update (just the program files, then a few seconds to reopen) when the release has one.
+  let offer: ShellOffer | null = null
+  let shellReady = false
+  autoUpdater.on('update-available', async (i) => {
     version = i.version
     size = i.files?.[0]?.size
-    log(`update available ${i.version}`)
+    offer = await findShellUpdate(i.version)
+    if (offer) size = offer.size
+    log(`update available ${i.version}${offer ? ' (fast)' : ''}`)
     tell('available')
     notify(`Update ${i.version} is available. Open the app to update.`, true)
   })
@@ -203,12 +210,41 @@ function startAutoUpdate() {
   })
   ipcMain.handle('desktop:update:download', () => {
     holdChecks = true // no new check while this one downloads
+    if (offer) {
+      const fast = offer
+      let last = 0
+      return void downloadShell(fast, (transferred, total, speed) => {
+        if (Date.now() - last < 150) return
+        last = Date.now()
+        tell('downloading', { percent: Math.min(99, Math.round((transferred / total) * 100)), transferred, total, speed })
+      })
+        .then(() => {
+          shellReady = true
+          log(`shell downloaded ${fast.version}`)
+          tell('ready')
+          notify(`Update ${fast.version} is downloaded. Click to restart.`, true)
+        })
+        .catch((e) => {
+          log(`shell download failed: ${e?.message ?? e}`)
+          holdChecks = false
+          offer = null // the next try uses the installer
+          tell('error')
+        })
+    }
     return void autoUpdater.downloadUpdate().catch(() => {
       holdChecks = false
     })
   })
-  // Silent install, then reopen: no installer window, the app just closes and comes back.
-  ipcMain.handle('desktop:update:install', () => autoUpdater.quitAndInstall(true, true))
+  ipcMain.handle('desktop:update:install', () => {
+    if (shellReady) {
+      // Fast update: reopen on the downloaded files, a few seconds.
+      app.relaunch()
+      app.releaseSingleInstanceLock()
+      return app.exit(0)
+    }
+    // Silent install, then reopen: no installer window, the app just closes and comes back.
+    return autoUpdater.quitAndInstall(true, true)
+  })
   // Look often, so an update shows up within minutes of being published without anyone clicking
   // anything: shortly after start, every 10 minutes, and when the app window comes back to the front
   // (at most once every 2 minutes). Nothing is downloaded by a check, only the toast is shown.
@@ -297,7 +333,7 @@ function printWebContents(contents: Electron.WebContents, deviceName: string): P
 function registerIpc() {
   registerOfflineIpc()
   ipcMain.on('desktop:config', (event) => {
-    event.returnValue = { apiUrl: readSettings().apiUrl, version: app.getVersion() }
+    event.returnValue = { apiUrl: readSettings().apiUrl, version: baseVersion() }
   })
   ipcMain.handle('desktop:settings:get', () => readSettings())
   ipcMain.handle('desktop:settings:set', (_event, input: Partial<Settings>) => writeSettings(input))
@@ -337,7 +373,7 @@ if (!app.requestSingleInstanceLock()) {
   })
   void app.whenReady().then(() => {
     Menu.setApplicationMenu(null)
-    initUi(DIST)
+    initUi(baseDist())
     registerIpc()
     registerUiIpc(() => mainWindow?.webContents.reloadIgnoringCache())
     registerAppProtocol()

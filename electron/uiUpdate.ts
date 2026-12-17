@@ -8,6 +8,8 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
+import { baseVersion, isNewer, readJson, shellApi, VERSION } from './base.js'
+import { clearShellPending } from './shellUpdate.js'
 
 export type UiUpdate = { kind: 'ui'; state: 'downloading' | 'ready'; version?: string; percent?: number }
 
@@ -17,29 +19,12 @@ interface Manifest {
   sha256: string
 }
 
-const VERSION = /^\d+\.\d+\.\d+$/
 let builtIn = ''
 let root = ''
 let busy = false
 
 const dir = () => path.join(app.getPath('userData'), 'ui')
 const file = (name: string) => path.join(dir(), name)
-const readJson = <T>(f: string): T | null => {
-  try {
-    return JSON.parse(fs.readFileSync(f, 'utf8')) as T
-  } catch {
-    return null
-  }
-}
-const nums = (v: string) => v.split('.').map((n) => parseInt(n, 10) || 0)
-export function isNewer(a: string, b: string): boolean {
-  const x = nums(a)
-  const y = nums(b)
-  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0)
-  return false
-}
-
-const shellApi = () => readJson<{ shellApi?: number }>(path.join(app.getAppPath(), 'package.json'))?.shellApi ?? 0
 const current = () => readJson<{ version: string }>(file('current.json'))
 const bad = () => readJson<{ version: string }>(file('bad.json'))?.version
 
@@ -54,7 +39,7 @@ function pickRoot(): string {
     fs.rmSync(file('current.json'), { force: true })
     return builtIn
   }
-  if (cur && VERSION.test(cur.version) && isNewer(cur.version, app.getVersion())) {
+  if (cur && VERSION.test(cur.version) && isNewer(cur.version, baseVersion())) {
     const where = file(cur.version)
     if (fs.existsSync(path.join(where, 'index.html'))) {
       fs.writeFileSync(marker, cur.version)
@@ -134,7 +119,7 @@ export async function checkUi(send: (u: UiUpdate) => void): Promise<UiCheck> {
     const m = (await res.json()) as Manifest
     if (!VERSION.test(m.version) || m.version === bad() || m.requiresShell > shellApi()) return 'latest'
     const cur = current()
-    const have = cur && isNewer(cur.version, app.getVersion()) ? cur.version : app.getVersion()
+    const have = cur && isNewer(cur.version, baseVersion()) ? cur.version : baseVersion()
     if (!isNewer(m.version, have)) return 'latest'
     send({ kind: 'ui', state: 'downloading', version: m.version, percent: 0 })
     const gz = await download(`${base}/ui-bundle.json.gz`, (percent) => send({ kind: 'ui', state: 'downloading', version: m.version, percent }))
@@ -158,8 +143,11 @@ export function startUiUpdate(send: (u: UiUpdate) => void) {
 }
 
 export function registerUiIpc(reload: () => void) {
-  // The page reached its first render: the bundle works.
-  ipcMain.handle('desktop:ui:ok', () => fs.rmSync(file('boot-pending'), { force: true }))
+  // The page reached its first render: the screens bundle and the downloaded shell both work.
+  ipcMain.handle('desktop:ui:ok', () => {
+    fs.rmSync(file('boot-pending'), { force: true })
+    clearShellPending()
+  })
   ipcMain.handle('desktop:ui:apply', () => {
     if (app.isPackaged) root = pickRoot()
     reload()

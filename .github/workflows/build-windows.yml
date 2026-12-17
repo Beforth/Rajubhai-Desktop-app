@@ -29,6 +29,13 @@ jobs:
       - name: Typecheck and build app
         run: npm run build
 
+      - name: Pack fast update (program files only, no installer)
+        # Installed apps (1.0.15+) offer this instead of the installer when `installerApi` in
+        # package.json is unchanged: they download ~1 MB and reopen in seconds.
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: node scripts/pack-shell.mjs "${GITHUB_REF_NAME#v}"
+
       - name: Package installer
         # bash: PowerShell splits the dotted -c.extraMetadata arg
         shell: bash
@@ -55,4 +62,6 @@ jobs:
             release/*.exe
             release/*.exe.blockmap
             release/latest.yml
+            shell-out/shell-bundle.json.gz
+            shell-out/shell-manifest.json
           fail_on_unmatched_files: true

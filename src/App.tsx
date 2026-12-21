@@ -117,6 +117,45 @@ import BillingComingSoon from './pages/billing/BillingComingSoon'
 import BillingOperations from './pages/billing/BillingOperations'
 import BillingLiveView from './pages/billing/BillingLiveView'
 import BillingReports from './pages/billing/BillingReports'
+import AddReportNotification from './pages/reports/AddReportNotification'
+import AdvanceOrdersSummaryReport from './pages/reports/AdvanceOrdersSummaryReport'
+import AllRestaurantDayWiseReport from './pages/reports/AllRestaurantDayWiseReport'
+import AllRestaurantSalesReport from './pages/reports/AllRestaurantSalesReport'
+import AssigneeWiseSummaryReport from './pages/reports/AssigneeWiseSummaryReport'
+import CancelOrderReport from './pages/reports/CancelOrderReport'
+import CaptainWiseSummaryReport from './pages/reports/CaptainWiseSummaryReport'
+import CategorySummaryReport from './pages/reports/CategorySummaryReport'
+import CounterSummaryReport from './pages/reports/CounterSummaryReport'
+import CoverSizeReport from './pages/reports/CoverSizeReport'
+import DayEndSummary from './pages/reports/DayEndSummary'
+import DeliveryManagement from './pages/reports/DeliveryManagement'
+import DiscountedOrdersReport from './pages/reports/DiscountedOrdersReport'
+import EmployeeSummaryReport from './pages/reports/EmployeeSummaryReport'
+import ExecutiveSalesSummaryReport from './pages/reports/ExecutiveSalesSummaryReport'
+import GroupSummaryReport from './pages/reports/GroupSummaryReport'
+import InvoiceReport from './pages/reports/InvoiceReport'
+import ItemInvoiceDetailsReport from './pages/reports/ItemInvoiceDetailsReport'
+import ItemSummaryReport from './pages/reports/ItemSummaryReport'
+import ItemWiseAllRestaurantsReport from './pages/reports/ItemWiseAllRestaurantsReport'
+import ItemWiseBrandReport from './pages/reports/ItemWiseBrandReport'
+import LocalitySummaryReport from './pages/reports/LocalitySummaryReport'
+import LocalityWiseReport from './pages/reports/LocalityWiseReport'
+import NcItemSummaryReport from './pages/reports/NcItemSummaryReport'
+import OnlineOrderReport from './pages/reports/OnlineOrderReport'
+import OrderSubOrderWiseReport from './pages/reports/OrderSubOrderWiseReport'
+import OrderSummaryCorporateCustomers from './pages/reports/OrderSummaryCorporateCustomers'
+import OrderSummaryReport from './pages/reports/OrderSummaryReport'
+import OtherReportsPage from './pages/reports/OtherReports'
+import OutletItemWiseReport from './pages/reports/OutletItemWiseReport'
+import PaxSalesReport from './pages/reports/PaxSalesReport'
+import ReportNotification from './pages/reports/ReportNotification'
+import ReportsHub from './pages/reports/ReportsHub'
+import SalesSummaryReport from './pages/reports/SalesSummaryReport'
+import SettlementSummaryReport from './pages/reports/SettlementSummaryReport'
+import TagWiseReport from './pages/reports/TagWiseReport'
+import TaxSummaryReport from './pages/reports/TaxSummaryReport'
+import TipSummaryReport from './pages/reports/TipSummaryReport'
+import VariationSummaryReport from './pages/reports/VariationSummaryReport'
 function RouteErrorBoundary({ children }: { children: ReactNode }) {
   const location = useLocation()
   const { encryptedOutletId } = useAuth()
@@ -1066,6 +1105,318 @@ export default function App() {
             }
           />
           <Route path="/" element={<HomeRedirect />} />
+          <Route
+            path="/reports/day-end-summary"
+            element={
+              <ProtectedRoute>
+                <DayEndSummary />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/other-reports"
+            element={
+              <ProtectedRoute>
+                <OtherReportsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/other-reports/all-restaurant-sales"
+            element={
+              <ProtectedRoute>
+                <AllRestaurantSalesReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/other-reports/outlet-item-wise"
+            element={
+              <ProtectedRoute>
+                <OutletItemWiseReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/other-reports/invoice-report"
+            element={
+              <ProtectedRoute>
+                <InvoiceReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/other-reports/pax-sales-report"
+            element={
+              <ProtectedRoute>
+                <PaxSalesReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/other-reports/order-sub-order-wise"
+            element={
+              <ProtectedRoute>
+                <OrderSubOrderWiseReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/other-reports/all-restaurant-day-wise"
+            element={
+              <ProtectedRoute>
+                <AllRestaurantDayWiseReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/other-reports/order-summary-corporate"
+            element={
+              <ProtectedRoute>
+                <OrderSummaryCorporateCustomers />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/other-reports/cancel-order-report"
+            element={
+              <ProtectedRoute>
+                <CancelOrderReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/other-reports/locality-wise"
+            element={
+              <ProtectedRoute>
+                <LocalityWiseReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/other-reports/item-invoice-details"
+            element={
+              <ProtectedRoute>
+                <ItemInvoiceDetailsReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/other-reports/item-wise-all-restaurants"
+            element={
+              <ProtectedRoute>
+                <ItemWiseAllRestaurantsReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/other-reports/item-wise-brand"
+            element={
+              <ProtectedRoute>
+                <ItemWiseBrandReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/other-reports/online-order-report"
+            element={
+              <ProtectedRoute>
+                <OnlineOrderReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/other-reports/discounted-orders"
+            element={
+              <ProtectedRoute>
+                <DiscountedOrdersReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/other-reports/tag-wise"
+            element={
+              <ProtectedRoute>
+                <TagWiseReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/other-reports/advance-orders-summary"
+            element={
+              <ProtectedRoute>
+                <AdvanceOrdersSummaryReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/report-notification"
+            element={
+              <ProtectedRoute>
+                <ReportNotification />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/report-notification/add"
+            element={
+              <ProtectedRoute>
+                <AddReportNotification />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/delivery-management"
+            element={
+              <ProtectedRoute>
+                <DeliveryManagement />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports"
+            element={
+              <ProtectedRoute>
+                <ReportsHub />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/tip-summary"
+            element={
+              <ProtectedRoute>
+                <TipSummaryReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/locality-summary"
+            element={
+              <ProtectedRoute>
+                <LocalitySummaryReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/captain-wise-summary"
+            element={
+              <ProtectedRoute>
+                <CaptainWiseSummaryReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/settlement-summary"
+            element={
+              <ProtectedRoute>
+                <SettlementSummaryReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/nc-item-summary"
+            element={
+              <ProtectedRoute>
+                <NcItemSummaryReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/assignee-wise-summary"
+            element={
+              <ProtectedRoute>
+                <AssigneeWiseSummaryReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/cover-size-summary"
+            element={
+              <ProtectedRoute>
+                <CoverSizeReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/category-summary"
+            element={
+              <ProtectedRoute>
+                <CategorySummaryReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/item-summary"
+            element={
+              <ProtectedRoute>
+                <ItemSummaryReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/sales-summary"
+            element={
+              <ProtectedRoute>
+                <SalesSummaryReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/order-summary"
+            element={
+              <ProtectedRoute>
+                <OrderSummaryReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/executive-sales-summary"
+            element={
+              <ProtectedRoute>
+                <ExecutiveSalesSummaryReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/employee-summary"
+            element={
+              <ProtectedRoute>
+                <EmployeeSummaryReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/group-summary"
+            element={
+              <ProtectedRoute>
+                <GroupSummaryReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/variation-summary"
+            element={
+              <ProtectedRoute>
+                <VariationSummaryReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/tax-summary"
+            element={
+              <ProtectedRoute>
+                <TaxSummaryReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/counter-summary"
+            element={
+              <ProtectedRoute>
+                <CounterSummaryReport />
+              </ProtectedRoute>
+            }
+          />
           <Route path="*" element={<HomeRedirect />} />
         </Routes>
         </RouteErrorBoundary>

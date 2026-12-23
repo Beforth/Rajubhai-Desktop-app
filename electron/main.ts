@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain, Menu, net, Notification, protocol, session, shell } from 'electron'
+import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -345,6 +346,28 @@ function printWebContents(contents: Electron.WebContents, deviceName: string): P
   })
 }
 
+// Windows accepts a job for an unplugged or switched-off printer and only queues it, so the
+// print "succeeds". Ask Windows afterwards and say so; runs on the side so printing is not slowed.
+function warnIfPrinterOffline(deviceName: string) {
+  if (process.platform !== 'win32') return
+  const script =
+    '$p = Get-CimInstance Win32_Printer | Where-Object { if ($env:POS_PRINTER) { $_.Name -eq $env:POS_PRINTER } else { $_.Default } }; if ($p.WorkOffline) { $p.Name }'
+  execFile(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-Command', script],
+    { env: { ...process.env, POS_PRINTER: deviceName }, windowsHide: true, timeout: 10000 },
+    (error, stdout) => {
+      const name = stdout.trim()
+      if (error || !name || !Notification.isSupported()) return
+      new Notification({
+        title: 'Printer is offline or unplugged',
+        body: `${name}: check power and cable. The ticket is waiting in the Windows print queue.`,
+        icon: path.join(baseDist(), 'logo.png'),
+      }).show()
+    },
+  )
+}
+
 function registerIpc() {
   registerOfflineIpc()
   ipcMain.on('desktop:config', (event) => {
@@ -360,7 +383,9 @@ function registerIpc() {
   // Prints the page that asked, with no Windows or Chrome dialog.
   ipcMain.handle('desktop:print', (event, job: PrintJob) => {
     const printers = readSettings().printers
-    return printWebContents(event.sender, JOBS.includes(job) ? printers[job] : '')
+    const deviceName = JOBS.includes(job) ? printers[job] : ''
+    warnIfPrinterOffline(deviceName)
+    return printWebContents(event.sender, deviceName)
   })
 
   ipcMain.handle('desktop:test-print', async (_event, job: PrintJob) => {
@@ -369,6 +394,7 @@ function registerIpc() {
     try {
       const html = `<body style="font:14px monospace;margin:8px"><b>Rajubhai Billing</b><br>Test print (${job})<br>${new Date().toLocaleString()}<br>Printer: ${deviceName || 'Windows default'}</body>`
       await page.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html))
+      warnIfPrinterOffline(deviceName)
       return await printWebContents(page.webContents, deviceName)
     } finally {
       page.destroy()

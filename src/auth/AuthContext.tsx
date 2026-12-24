@@ -19,6 +19,7 @@ import {
 } from '../services/authService'
 import { ApiError } from '../services/apiClient'
 import { getPermissionCatalogApi } from '../services/permissionService'
+import { isOnline, probeNow } from '../offline/connectivity'
 import { useRoles } from '../state/RoleContext'
 import { useInventoryMasters } from '../state/InventoryMastersContext'
 import { switchOutletApi } from '../services/outletService'
@@ -129,18 +130,24 @@ function encryptedIdForOutlet(
  */
 async function signIn(credentials: LoginCredentials): Promise<LoginResult> {
   const offline = window.desktop?.offline
+  const fromThisComputer = async (): Promise<LoginResult> => {
+    const saved = (await offline!.accountVerify(credentials.identifier, credentials.password)) as LoginResult | null
+    if (saved) return saved
+    throw new ApiError(
+      'The server cannot be reached, and this login has not been used on this computer yet (or the password is wrong).',
+      0,
+    )
+  }
+  // The login request has no time limit, so on a dead connection it just waits. Check that the
+  // server answers before sending it (instant when the app already knows it is offline).
+  if (offline && !(isOnline() && (await probeNow()))) return fromThisComputer()
   try {
     const result = await loginApi(credentials)
     void offline?.accountSave(credentials.identifier, credentials.password, result)
     return result
   } catch (error) {
     if (!offline || !(error instanceof ApiError) || error.status !== 0) throw error
-    const saved = (await offline.accountVerify(credentials.identifier, credentials.password)) as LoginResult | null
-    if (saved) return saved
-    throw new ApiError(
-      'The server cannot be reached, and this login has not been used on this computer yet (or the password is wrong).',
-      0,
-    )
+    return fromThisComputer()
   }
 }
 

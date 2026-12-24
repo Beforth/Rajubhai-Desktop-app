@@ -7,3 +7,20 @@ input[type='search'] {
   -webkit-appearance: none;
   appearance: none;
 }
+
+/*
+ * A bill or KOT prints alone. The billing screen behind it (and a sliding toast) is wider than the
+ * paper, and Chromium then shrinks the whole sheet, so the print size changed with what was open.
+ */
+@media print {
+  body:has(#bill-receipt, #kot-ticket)
+    *:not(:has(#bill-receipt, #kot-ticket), #bill-receipt, #bill-receipt *, #kot-ticket, #kot-ticket *) {
+    display: none !important;
+  }
+
+  body :has(#bill-receipt, #kot-ticket) {
+    position: static !important;
+    overflow: visible !important;
+    transform: none !important;
+  }
+}

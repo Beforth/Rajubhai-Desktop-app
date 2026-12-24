@@ -104,6 +104,25 @@
 .toast--neutral { background: #f8fafc; border-color: #e2e8f0; color: #334155; }
 .toast--neutral .toast__icon { color: #64748b; }
 
+/* App update alerts: the brand card instead of the blue / green fill. Keep after the variants. */
+.toast--update {
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 340px;
+  max-width: 400px;
+  padding: 16px;
+  background: var(--color-card, #ffffff);
+  border: 1px solid var(--color-line, #ededed);
+  border-top: 4px solid var(--color-primary, #ff0917);
+  border-radius: 14px;
+  color: var(--color-ink, #1a1a1a);
+}
+.toast--update .toast__icon { padding: 8px; border-radius: 999px; color: var(--color-primary, #ff0917); background: color-mix(in srgb, var(--color-primary, #ff0917) 10%, transparent); }
+.toast--update .toast__msg div:not(.toast__actions) { margin-top: 2px; font-weight: 400; color: var(--color-muted, #6b7280); }
+.toast--update .toast__actions { margin-top: 12px; }
+.toast--update .toast__action { padding: 8px 16px; border-radius: 8px; }
+.toast--update .toast__action--secondary { color: var(--color-ink, #1a1a1a); border-color: var(--color-line, #ededed); }
+
 .toast__icon { display: inline-flex; flex-shrink: 0; }
 .toast__msg { min-width: 0; white-space: pre-line; }
 .toast__dismiss { margin-left: auto; background: none; border: 0; cursor: pointer; color: inherit; opacity: .6; }

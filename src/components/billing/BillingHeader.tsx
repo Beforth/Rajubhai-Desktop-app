@@ -90,10 +90,10 @@ export function BillingHeader({
   const updatePending = useUpdatePending()
   const checkForUpdates = async () => {
     if (!window.desktop) return
-    showToast('Checking for updates…', undefined, 'info')
+    showToast('Checking for updates…', undefined, 'info', undefined, undefined, { update: true })
     const found = await window.desktop.checkForUpdates()
     if (found === 'app' || found === 'ui') window.dispatchEvent(new Event('desktop:update-modal')) // the update window takes over
-    else if (found === 'latest') showToast('You are up to date', 'This is the latest version.', 'success')
+    else if (found === 'latest') showToast('You are up to date', 'This is the latest version.', 'success', undefined, undefined, { update: true })
     else if (found === 'dev') showToast('Updates are off in the development build', undefined, 'info')
     else showToast('Could not check for updates', 'Check the internet connection and try again.', 'danger')
   }

@@ -103,6 +103,7 @@ export function UpdateBanner() {
     if (u.kind === 'ui') {
       showToast(`New screens ${u.version} are ready`, 'Apply them to see the changes. It takes a second.', 'success', undefined, undefined, {
         sticky: true,
+        update: true,
         actions: [
           { label: 'Apply now', onClick: () => void window.desktop?.applyUiUpdate() },
           { label: 'Later', secondary: true },
@@ -114,6 +115,7 @@ export function UpdateBanner() {
       `Update ${u.version} is available`,
       !u.size ? 'A newer version is ready to download.' : u.fast ? `${mb(u.size)} update. The app reopens in a few seconds.` : `Update size: up to ${mb(u.size)}, usually much less (only the changed parts download).`, 'info', undefined, undefined, {
       sticky: true,
+      update: true,
       actions: [
         { label: 'Update now', onClick: () => void window.dispatchEvent(new Event('desktop:update-download')) },
         { label: 'Update later', secondary: true },

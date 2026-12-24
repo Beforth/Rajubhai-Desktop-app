@@ -44,6 +44,10 @@ const ICONS: Record<ToastVariant, string> = {
   ),
 }
 
+const UPDATE_ICON = iconSvg(
+  '<path d="M12 13v8l-4-4"/><path d="m12 21 4-4"/><path d="M4.393 15.269A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.436 8.284"/>',
+)
+
 function classify(message: string): ToastVariant {
   if (ERROR_HINTS.test(message)) return 'danger'
   if (SUCCESS_HINTS.test(message)) return 'success'
@@ -141,6 +145,8 @@ export function showToast(
     lines?: string[]
     /** Never auto-dismiss (for alerts that must be answered). */
     sticky?: boolean
+    /** An app update alert: the brand-coloured card with a download icon. */
+    update?: boolean
   },
 ): () => void {
   const center = position === 'top-center'
@@ -167,7 +173,7 @@ export function showToast(
   }
 
   const toast = document.createElement('div')
-  toast.className = `toast toast--${variant}`
+  toast.className = `toast toast--${variant}${options?.update ? ' toast--update' : ''}`
   toast.setAttribute('role', 'status')
   toast.innerHTML =
     '<span class="toast__icon" aria-hidden="true"></span>' +
@@ -175,7 +181,7 @@ export function showToast(
     '<button type="button" class="toast__dismiss" aria-label="Dismiss">×</button>'
 
   const iconEl = toast.querySelector<HTMLElement>('.toast__icon')
-  if (iconEl) iconEl.innerHTML = ICONS[variant]
+  if (iconEl) iconEl.innerHTML = options?.update ? UPDATE_ICON : ICONS[variant]
 
   const msgEl = toast.querySelector<HTMLElement>('.toast__msg')
   if (msgEl) {

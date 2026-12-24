@@ -29,11 +29,11 @@ export function onConnectivityChange(listener: Listener): () => void {
   return () => listeners.delete(listener)
 }
 
-async function reachable(): Promise<boolean> {
+async function reachable(timeoutMs: number): Promise<boolean> {
   try {
     await fetch(`${API_BASE_URL}/api/v1/shop/outlets/`, {
       cache: 'no-store',
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     })
     return true // any answer, even an error page, means the server is there
   } catch {
@@ -41,8 +41,8 @@ async function reachable(): Promise<boolean> {
   }
 }
 
-export async function probeNow(): Promise<boolean> {
-  const up = await reachable()
+export async function probeNow(timeoutMs = PROBE_TIMEOUT_MS): Promise<boolean> {
+  const up = await reachable(timeoutMs)
   setOnline(up)
   return up
 }

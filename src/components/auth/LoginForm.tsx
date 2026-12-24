@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Eye, EyeOff, Lock, LogIn, Store, User } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { homePathFor } from '../../auth/routePermissions'
+import { probeNow } from '../../offline/connectivity'
 import {
   OutletSelectionRequiredError,
   type OutletMembership,
@@ -33,6 +34,14 @@ export function LoginForm() {
     null,
   )
   const [selectedOutletId, setSelectedOutletId] = useState<number | null>(null)
+
+  // Notice a dead line while the name is being typed, so Sign in does not have to wait for it.
+  useEffect(() => {
+    if (!window.desktop) return
+    void probeNow()
+    const timer = window.setInterval(() => void probeNow(), 4_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const validate = (): boolean => {
     const next: FieldErrors = {}

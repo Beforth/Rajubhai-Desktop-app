@@ -130,24 +130,44 @@ function encryptedIdForOutlet(
  */
 async function signIn(credentials: LoginCredentials): Promise<LoginResult> {
   const offline = window.desktop?.offline
-  const fromThisComputer = async (): Promise<LoginResult> => {
-    const saved = (await offline!.accountVerify(credentials.identifier, credentials.password)) as LoginResult | null
-    if (saved) return saved
-    throw new ApiError(
+  const savedHere = async () =>
+    ((await offline?.accountVerify(credentials.identifier, credentials.password)) ?? null) as LoginResult | null
+  const notSaved = () =>
+    new ApiError(
       'The server cannot be reached, and this login has not been used on this computer yet (or the password is wrong).',
       0,
     )
-  }
-  // The login request has no time limit, so on a dead connection it just waits. Check that the
-  // server answers before sending it (instant when the app already knows it is offline).
-  if (offline && !(isOnline() && (await probeNow()))) return fromThisComputer()
-  try {
+  const fromServer = async () => {
     const result = await loginApi(credentials)
     void offline?.accountSave(credentials.identifier, credentials.password, result)
     return result
+  }
+  if (offline) {
+    // The login request has no time limit, so on a dead connection it just waits. Ask the server
+    // first. A login this computer already knows waits only a moment (not at all when the app
+    // already knows it is offline); a new one gets the full time.
+    const saved = await savedHere()
+    const up = saved ? isOnline() && (await probeNow(1_500)) : await probeNow()
+    if (!up) {
+      if (!saved) throw notSaved()
+      // The server may only be slow: if it answers later, keep its new keys for the next request.
+      void fromServer()
+        .then((fresh) => {
+          if (localStorage.getItem(AUTH_TOKEN_KEY) !== saved.token) return // signed out meanwhile
+          localStorage.setItem(AUTH_TOKEN_KEY, fresh.token)
+          localStorage.setItem(AUTH_REFRESH_KEY, fresh.refresh)
+        })
+        .catch(() => undefined)
+      return saved
+    }
+  }
+  try {
+    return await fromServer()
   } catch (error) {
     if (!offline || !(error instanceof ApiError) || error.status !== 0) throw error
-    return fromThisComputer()
+    const saved = await savedHere()
+    if (saved) return saved
+    throw notSaved()
   }
 }
 

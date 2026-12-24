@@ -162,8 +162,12 @@ function startAutoUpdate() {
     const SemVer = updater.currentVersion.constructor as new (v: string) => object
     updater.currentVersion = new SemVer(baseVersion())
   }
-  autoUpdater.on('checking-for-update', () => log('checking'))
-  autoUpdater.on('update-not-available', (i) => log(`up to date (latest ${i.version})`))
+  // Checks run every minute, so only a change is written down.
+  let lastLogged = ''
+  const logChange = (line: string) => {
+    if (line !== lastLogged) log((lastLogged = line))
+  }
+  autoUpdater.on('update-not-available', (i) => logChange(`up to date (latest ${i.version})`))
   app.setAppUserModelId('com.rajubhai.billing') // Windows needs it to show notifications for the installed app
   // Windows notification, only when the app is not in front (in front, the in-app message does the job).
   const notify = (body: string, openUpdate: boolean) => {
@@ -183,13 +187,17 @@ function startAutoUpdate() {
   autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = true
   // A fast update (just the program files, then a few seconds to reopen) when the release has one.
+  let fastFailed = '' // a version whose fast download failed: offer the installer instead
+  let notified = '' // one Windows notification per version, not one per check
   autoUpdater.on('update-available', async (i) => {
     version = i.version
     size = i.files?.[0]?.size
-    offer = await findShellUpdate(i.version)
+    if (offer?.version !== i.version) offer = i.version === fastFailed ? null : await findShellUpdate(i.version)
     if (offer) size = offer.size
-    log(`update available ${i.version}${offer ? ' (fast)' : ''}`)
+    logChange(`update available ${i.version}${offer ? ' (fast)' : ''}`)
     tell('available')
+    if (notified === i.version) return
+    notified = i.version
     notify(`Update ${i.version} is available. Open the app to update.`, true)
   })
   // `total` is what is actually downloaded: with the blockmap it is only the changed blocks.
@@ -207,7 +215,8 @@ function startAutoUpdate() {
   })
   autoUpdater.on('error', (e) => {
     console.warn('auto-update failed:', e?.message ?? e) // offline is normal
-    log(`error: ${e?.stack ?? e?.message ?? e}`)
+    logChange(`error: ${e?.stack ?? e?.message ?? e}`)
+    if (!holdChecks) return // a background check that failed is not worth a message
     holdChecks = false
     tell('error', { message: String(e?.message ?? e).split('\n')[0].slice(0, 160) })
   })
@@ -230,6 +239,7 @@ function startAutoUpdate() {
         .catch((e) => {
           log(`shell download failed: ${e?.message ?? e}`)
           holdChecks = false
+          fastFailed = fast.version
           offer = null // the next try uses the installer
           tell('error', { message: String(e?.message ?? e).slice(0, 160) })
         })
@@ -261,20 +271,19 @@ function startAutoUpdate() {
     // Silent install, then reopen: no installer window, the app just closes and comes back.
     return autoUpdater.quitAndInstall(true, true)
   })
-  // Look often, so an update shows up within minutes of being published without anyone clicking
-  // anything: shortly after start, every 10 minutes, and when the app window comes back to the front
-  // (at most once every 2 minutes). Nothing is downloaded by a check, only the toast is shown.
+  // So an update shows up within a minute of being published without anyone clicking anything:
+  // shortly after start, every minute, and when the app window comes back to the front.
+  // Nothing is downloaded by a check, only the toast is shown.
   let lastCheck = 0
-  const check = (reason: string) => {
+  const check = () => {
     if (holdChecks) return
     lastCheck = Date.now()
-    log(`check (${reason})`)
     void autoUpdater.checkForUpdates().catch(() => undefined)
   }
-  setTimeout(() => check('start'), 10_000)
-  setInterval(() => check('timer'), 10 * 60 * 1000)
+  setTimeout(check, 3_000)
+  setInterval(check, 60_000)
   mainWindow?.on('focus', () => {
-    if (Date.now() - lastCheck > 2 * 60 * 1000) check('focus')
+    if (Date.now() - lastCheck > 30_000) check()
   })
 }
 

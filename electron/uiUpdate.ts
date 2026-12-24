@@ -139,7 +139,7 @@ export function startUiUpdate(send: (u: UiUpdate) => void) {
   if (!app.isPackaged) return
   const run = () => void checkUi(send)
   setTimeout(run, 20_000)
-  setInterval(run, 10 * 60 * 1000)
+  setInterval(run, 60 * 1000)
 }
 
 export function registerUiIpc(reload: () => void) {

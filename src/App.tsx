@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { ErrorBoundary } from './components/common/ErrorBoundary'
 import { TooltipHost } from './components/common/TooltipHost'
 import { ToastHost } from './components/common/ToastHost'
+import { UpdateBanner } from './components/desktop/UpdateBanner'
 import { AuthProvider, ProtectedRoute, useAuth } from './auth/AuthContext'
 import { RoleProvider } from './state/RoleContext'
 import { InventoryMastersProvider } from './state/InventoryMastersContext'
@@ -185,6 +186,7 @@ export default function App() {
     <RoleProvider>
       <InventoryMastersProvider>
       <AuthProvider>
+        <UpdateBanner />
         <MenuChannelsProvider>
           <MenuReferenceProvider>
           <BrowserRouter>

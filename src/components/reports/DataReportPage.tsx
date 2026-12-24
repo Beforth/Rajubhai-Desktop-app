@@ -92,7 +92,7 @@ export function DataReportPage({
   slug,
   fileName,
   searchKeys,
-  searchPlaceholder = 'Search',
+  searchPlaceholder,
   tiles = defaultTiles,
   pageSize,
   backTo,
@@ -203,7 +203,10 @@ export function DataReportPage({
       )}
     >
       <ReportFilterBar from={from} to={to} onRange={setRange} onExport={exportCsv}>
-        <SearchField value={search} onChange={setSearch} placeholder={searchPlaceholder} />
+        <SearchField value={search} onChange={setSearch} placeholder={
+            searchPlaceholder ??
+            (data?.columns.some((col) => col.key === 'phone') ? 'Search name or mobile' : 'Search')
+          } />
         {PAYMENT_FILTER_SLUGS.includes(slug) ? (
           <PaymentFilter
             value={payment}

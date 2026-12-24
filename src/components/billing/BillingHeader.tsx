@@ -50,6 +50,7 @@ import { HoldDrawer } from './HoldDrawer'
 import { RecentOrdersDrawer } from './RecentOrdersDrawer'
 import { StoreStatusDrawer } from './StoreStatusDrawer'
 import { brand } from '../../theme/brand'
+import { usePrintLogoUrl } from '../../services/usePrintLogo'
 import {
   BILLING_REPORTS,
   BILLING_REPORTS_PATH,
@@ -83,6 +84,8 @@ export function BillingHeader({
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { logout, user, canAccess, outletId } = useAuth()
+  // Saves the print logo on this computer while online, for bills printed offline.
+  usePrintLogoUrl()
   const { billingDrawerOpen, setBillingDrawerOpen } = useChrome()
   const updatePending = useUpdatePending()
   const checkForUpdates = async () => {

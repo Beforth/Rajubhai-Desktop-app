@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { GripVertical } from 'lucide-react'
 import type { DesktopUpdate } from '../../types/desktop'
+import { useAuth } from '../../auth/AuthContext'
 import { setUpdatePending } from '../../desktop/updateStore'
 import { showToast } from '../../utils/toast'
 import { UpdateProgress } from './UpdateProgress'
@@ -59,6 +60,9 @@ export function UpdateBanner() {
   const modalRef = useRef(false)
   const seen = useRef(new Set<string>())
   const actions = useRef({ download: () => {}, install: () => {} })
+  // Nothing about updates shows before sign-in; what arrives meanwhile is kept and shown after it.
+  const { isAuthenticated } = useAuth()
+  const signedIn = useRef(isAuthenticated)
 
   useEffect(() => {
     modalRef.current = modal
@@ -93,7 +97,7 @@ export function UpdateBanner() {
   // Toasts, once per found update / ready screens update, and not while the window is open.
   function announce(u: Update) {
     const key = `${u.kind ?? 'app'}:${u.state}:${u.version}`
-    if (!u.version || seen.current.has(key) || modalRef.current) return
+    if (!signedIn.current || !u.version || seen.current.has(key) || modalRef.current) return
     if (u.kind === 'ui' ? u.state !== 'ready' : u.state !== 'available') return
     seen.current.add(key)
     if (u.kind === 'ui') {
@@ -130,7 +134,7 @@ export function UpdateBanner() {
           return
         }
         if (u.state === 'error') {
-          showToast('Update failed', u.message || 'Check the internet connection, then try again.', 'danger')
+          if (signedIn.current) showToast('Update failed', u.message || 'Check the internet connection, then try again.', 'danger')
           setInstalling(false)
           setModal(false)
           setApp((p) => (p ? { ...p, state: 'available', percent: 0 } : p))
@@ -143,6 +147,15 @@ export function UpdateBanner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   )
+
+  useEffect(() => {
+    signedIn.current = isAuthenticated
+    if (!isAuthenticated) return
+    if (app) announce(app)
+    if (ui) announce(ui)
+    // Only signing in should re-announce.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated])
 
   // Start the download of the update that was found.
   function download() {
@@ -205,6 +218,8 @@ export function UpdateBanner() {
     window.addEventListener('pointerup', stop)
     e.preventDefault()
   }
+
+  if (!isAuthenticated) return null
 
   if (demo) {
     const downloading = demo.phase === 'download'

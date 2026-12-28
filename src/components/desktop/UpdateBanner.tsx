@@ -3,11 +3,11 @@ import { GripVertical } from 'lucide-react'
 import type { DesktopUpdate } from '../../types/desktop'
 import { useAuth } from '../../auth/AuthContext'
 import { setUpdatePending } from '../../desktop/updateStore'
+import { clamp, readPos, type Pos } from '../../desktop/floatingPos'
 import { showToast } from '../../utils/toast'
 import { UpdateProgress } from './UpdateProgress'
 
 type Update = DesktopUpdate
-type Pos = { x: number; y: number }
 type Demo = { pct: number; phase: 'download' | 'ready' | 'apply' }
 
 const NAME = 'Rajubhai Billing'
@@ -15,18 +15,6 @@ const mb = (bytes?: number) => (bytes ? `${(bytes / 1048576).toFixed(bytes < 104
 const demoDelay = (d: Demo) => (d.phase === 'apply' ? 2500 : 70)
 
 const POS_KEY = 'rajubhai.updateBanner.pos'
-const readPos = (): Pos | null => {
-  try {
-    const p = JSON.parse(localStorage.getItem(POS_KEY) ?? 'null') as Pos | null
-    return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null
-  } catch {
-    return null
-  }
-}
-const clamp = (p: Pos, w: number, h: number): Pos => ({
-  x: Math.max(0, Math.min(p.x, window.innerWidth - w)),
-  y: Math.max(0, Math.min(p.y, window.innerHeight - h)),
-})
 
 /** Moves toward `target` at a visible pace (2% per 40 ms), so a tiny download still shows the bar filling. */
 function useEased(target: number) {
@@ -55,7 +43,7 @@ export function UpdateBanner() {
   const [ui, setUi] = useState<Update | null>(null)
   const [modal, setModal] = useState(false)
   const [installing, setInstalling] = useState(false)
-  const [pos, setPos] = useState<Pos | null>(readPos)
+  const [pos, setPos] = useState<Pos | null>(() => readPos(POS_KEY))
   const box = useRef<HTMLDivElement>(null)
   const modalRef = useRef(false)
   const seen = useRef(new Set<string>())

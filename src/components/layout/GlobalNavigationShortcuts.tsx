@@ -81,7 +81,8 @@ export function GlobalNavigationShortcuts() {
 
       // 2. Ctrl + <Initial> shortcut to open sidebar options
       // (Also supports Cmd on macOS)
-      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+      // Shift is left alone: Ctrl+Shift+R is reload, not Reports.
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
         const key = event.key.toLowerCase()
         const target = event.target as HTMLElement | null
         const inEditable = isEditableElement(target)

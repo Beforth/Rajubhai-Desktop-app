@@ -121,6 +121,13 @@ function createWindow() {
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
+  // The app menu is removed, so the browser's reload key has to be wired by hand.
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.control && input.shift && !input.alt && input.code === 'KeyR') {
+      event.preventDefault()
+      mainWindow?.webContents.reloadIgnoringCache()
+    }
+  })
   mainWindow.on('closed', () => {
     mainWindow = null
   })

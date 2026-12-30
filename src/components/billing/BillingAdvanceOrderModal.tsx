@@ -1,3 +1,4 @@
+import { lineChoices } from '../../utils/itemOptions'
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import {
@@ -136,6 +137,7 @@ export function BillingAdvanceOrderModal({
       source: 'billing',
       items: lines.map((line) => ({
         name: line.name,
+        ...lineChoices(line),
         note: line.note || undefined,
         qty: line.qty,
         unit_price: line.price,

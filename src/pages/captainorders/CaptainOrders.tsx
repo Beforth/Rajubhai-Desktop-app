@@ -23,7 +23,7 @@ import { DummyBillModal, type DummyBillData } from '../../components/captainorde
 
 import { OpenItemModal } from '../../components/captainorders/OpenItemModal'
 import { ItemOptionsModal } from '../../components/billing/ItemOptionsModal'
-import { matchMenuItemId, type PricedSelection } from '../../utils/itemOptions'
+import { matchMenuItemId, type PricedSelection, lineChoices, type LineChoices } from '../../utils/itemOptions'
 import { OtherPaymentModal, type OtherPaymentDetails } from '../../components/captainorders/OtherPaymentModal'
 import { OrderNotesModal } from '../../components/captainorders/OrderNotesModal'
 import { DraftBillsModal } from '../../components/captainorders/DraftBillsModal'
@@ -289,6 +289,7 @@ export default function CaptainOrders() {
       items: ticket.items.map((item) => ({
         item_id: item.itemId,
         name: item.name,
+        ...lineChoices(item),
         note: item.note,
         qty: item.qty,
         unit_price: item.price,
@@ -361,7 +362,7 @@ export default function CaptainOrders() {
 
   async function createAndSettleServerOrder(params: {
     orderType: KotViewOrderType
-    items: { name: string; qty: number; price: number }[]
+    items: (LineChoices & { name: string; qty: number; price: number })[]
     subtotal: number
     tax: number
     /** Per-tax amounts so the server can re-add the forward slice if it recomputes. */
@@ -383,6 +384,7 @@ export default function CaptainOrders() {
     if (!encryptedOutletId) throw new Error('No outlet selected')
     const items = params.items.map((item) => ({
       name: item.name,
+      ...lineChoices(item),
       qty: item.qty,
       unit_price: item.price,
       total_price: Math.round(item.price * item.qty * 100) / 100,
@@ -703,6 +705,7 @@ export default function CaptainOrders() {
           id: `order-${order.id}-${index}`,
           itemId: matchMenuItemId(item.name, menuItems),
           name: item.name,
+          ...lineChoices(item),
           price: Number(item.unit_price || 0),
           qty: Number(item.qty || 0),
           note: item.note || undefined,
@@ -792,6 +795,7 @@ export default function CaptainOrders() {
           id: `line-${item.id}-${Date.now()}`,
           itemId: item.id,
           name: priced.name,
+          ...lineChoices(priced),
           price: priced.price,
           qty: 1,
           optionKey: priced.key,
@@ -1133,6 +1137,7 @@ export default function CaptainOrders() {
         // tax engine as the live cart — a table bill is mostly KOT lines.
         itemId: item.itemId,
         name: item.name,
+        ...lineChoices(item),
         qty: item.qty,
         price: item.price,
         note: item.note,
@@ -1232,6 +1237,7 @@ export default function CaptainOrders() {
         id: line.id,
         itemId: line.itemId,
         name: line.name,
+        ...lineChoices(line),
         qty: line.qty,
         price: line.price,
         note: line.note,
@@ -1248,18 +1254,19 @@ export default function CaptainOrders() {
     let printedOrderId: string | null = null
     let printedBillNo: number | null = null
 
-    let items: {
+    let items: (LineChoices & {
       name: string
       qty: number
       price: number
       kotNo?: number
-    }[]
+    })[]
     let kotCount: number
 
     const kotsSnapshot = tableKotSummary
     const kotItems = kotsSnapshot.flatMap((kot) =>
       kot.items.map((item) => ({
         name: item.name,
+        ...lineChoices(item),
         qty: item.qty,
         price: item.price,
         kotNo: kot.kotNo,
@@ -1273,6 +1280,7 @@ export default function CaptainOrders() {
       items = [
         ...lines.map((line) => ({
           name: line.name,
+          ...lineChoices(line),
           qty: line.qty,
           price: line.price,
         })),
@@ -1283,6 +1291,7 @@ export default function CaptainOrders() {
       items = kotsSnapshot.flatMap((kot) =>
         kot.items.map((item) => ({
           name: item.name,
+          ...lineChoices(item),
           qty: item.qty,
           price: item.price,
           kotNo: kot.kotNo,
@@ -1386,6 +1395,7 @@ export default function CaptainOrders() {
           grand_total: computedTotal,
           items: items.map((item) => ({
             name: item.name,
+            ...lineChoices(item),
             qty: item.qty,
             unit_price: item.price,
             total_price: Math.round(item.price * item.qty * 100) / 100,
@@ -1514,6 +1524,7 @@ export default function CaptainOrders() {
     const kotItems = tableKotSummary.flatMap((kot) =>
       kot.items.map((item) => ({
         name: item.name,
+        ...lineChoices(item),
         qty: item.qty,
         price: item.price,
       })),
@@ -1529,6 +1540,7 @@ export default function CaptainOrders() {
       const items = [
         ...lines.map((line) => ({
           name: line.name,
+          ...lineChoices(line),
           qty: line.qty,
           unit_price: line.price,
           total_price: Math.round(line.price * line.qty * 100) / 100,
@@ -1536,6 +1548,7 @@ export default function CaptainOrders() {
         ...billedKots.flatMap((kot) =>
           kot.items.map((item) => ({
             name: item.name,
+            ...lineChoices(item),
             qty: item.qty,
             unit_price: item.price,
             total_price: Math.round(item.price * item.qty * 100) / 100,
@@ -1616,6 +1629,7 @@ export default function CaptainOrders() {
       const items = [
         ...lines.map((line) => ({
           name: line.name,
+          ...lineChoices(line),
           qty: line.qty,
           price: line.price,
         })),
@@ -1628,6 +1642,7 @@ export default function CaptainOrders() {
       const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0)
       const unsent = lines.map((line) => ({
         name: line.name,
+        ...lineChoices(line),
         qty: line.qty,
         price: line.price,
       }))
@@ -1644,6 +1659,7 @@ export default function CaptainOrders() {
                 item_count: unsent.length,
                 items: unsent.map((item) => ({
                   name: item.name,
+                  ...lineChoices(item),
                   qty: item.qty,
                   unit_price: item.price,
                   total_price: Math.round(item.price * item.qty * 100) / 100,
@@ -2076,6 +2092,7 @@ export default function CaptainOrders() {
                       .filter((line) => group.includes(line.id))
                       .map((line) => ({
                         name: line.name,
+                        ...lineChoices(line),
                         note: line.note,
                         qty: line.qty,
                         unit_price: line.price,

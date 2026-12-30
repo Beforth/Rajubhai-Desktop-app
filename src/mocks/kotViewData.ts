@@ -1,7 +1,9 @@
+import type { LineChoices } from '../utils/itemOptions'
+
 export type KotViewOrderType = 'dine-in' | 'delivery' | 'pick-up' | 'other'
 export type KotSource = 'billing' | 'captain'
 
-export interface KotViewItem {
+export interface KotViewItem extends LineChoices {
   id: string
   /** Menu item id (when sourced from the menu) — used to map back to category. */
   itemId?: string

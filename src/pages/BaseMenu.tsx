@@ -32,6 +32,7 @@ import { MenuSectionNav } from '../components/menu/MenuSectionNav'
 import { AddNewItemsModal } from '../components/menu/AddNewItemsModal'
 import { AddItemsGridModal } from '../components/menu/AddItemsGridModal'
 import { ImportSheetCsvModal } from '../components/menu/ImportSheetCsvModal'
+import { ImportModifiersModal } from '../components/menu/ImportModifiersModal'
 import { PushMenuModal } from '../components/menu/PushMenuModal'
 import { MenuItemDetailsModal } from '../components/menu/MenuItemDetailsModal'
 import { PublishDateModal } from '../components/menu/PublishDateModal'
@@ -288,6 +289,8 @@ export default function BaseMenu({
   const [addItemsOpen, setAddItemsOpen] = useState(false)
   const [addGridOpen, setAddGridOpen] = useState(false)
   const [importSheetOpen, setImportSheetOpen] = useState(false)
+  const [importModifiersOpen, setImportModifiersOpen] = useState(false)
+  const [csvItems, setCsvItems] = useState<File | null>(null)
   const [pushOpen, setPushOpen] = useState(false)
   // Zomato and Swiggy menus can be sent to the aggregator through Wera.
   const pushPlatform =
@@ -1499,7 +1502,23 @@ export default function BaseMenu({
         onSingleItem={() => navigate('/menu/add-item')}
         onAddCombo={() => navigate('/menu/add-combo')}
         onSheet={() => setImportSheetOpen(true)}
+        onModifiers={() => setImportModifiersOpen(true)}
       />
+      {importModifiersOpen && (
+        <ImportModifiersModal
+          initialItems={csvItems}
+          onClose={() => {
+            setImportModifiersOpen(false)
+            setCsvItems(null)
+          }}
+          onSaved={() => {
+            setPage(1)
+            reloadCategories()
+            invalidateMenuItems(encryptedOutletId ?? '')
+            setRefreshKey((k) => k + 1)
+          }}
+        />
+      )}
       {pushPlatform && encryptedOutletId && (
         <PushMenuModal
           open={pushOpen}
@@ -1511,6 +1530,11 @@ export default function BaseMenu({
       <ImportSheetCsvModal
         open={importSheetOpen}
         onClose={() => setImportSheetOpen(false)}
+        onCsv={(file) => {
+          setImportSheetOpen(false)
+          setCsvItems(file)
+          setImportModifiersOpen(true)
+        }}
         categories={categoriesApi}
         initialCategoryId={isAllCategories ? (categoriesApi[0]?.id ?? '') : categoryId}
         onSaved={() => {

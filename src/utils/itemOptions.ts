@@ -1,5 +1,33 @@
 import type { Item } from '../types/menu'
 
+export interface LineAddon {
+  name: string
+  price: number
+}
+
+/** What was picked for a bill line, kept beside its name snapshot. */
+export interface LineChoices {
+  variation?: string
+  addons?: LineAddon[]
+}
+
+/** The choices to copy when a line is copied; empty ones are left out. */
+export const lineChoices = ({ variation, addons }: LineChoices): LineChoices => ({
+  ...(variation ? { variation } : {}),
+  ...(addons?.length ? { addons } : {}),
+})
+
+/**
+ * The name without its add-ons, and the add-ons to list under it. A name that
+ * does not end with them (website orders carry add-ons in the note) stays whole.
+ */
+export function splitAddons(name: string, addons: LineAddon[] = []) {
+  const tail = addons.map((addon) => ` + ${addon.name}`).join('')
+  return tail && name.endsWith(tail)
+    ? { title: name.slice(0, -tail.length), addons }
+    : { title: name, addons: [] }
+}
+
 /**
  * Variations (Regular / Large) and add-ons (Extra Cheese) an item can be sold
  * with, already priced for ONE menu (the billing menu). Built from the item
@@ -188,6 +216,8 @@ export function selectionProblem(
 }
 
 export interface PricedSelection {
+  variation: string
+  addons: LineAddon[]
   /** Price of one unit: the chosen variations (or the item's own price) plus add-ons. */
   price: number
   /** The line name: `Margherita (Large) + Extra Cheese`. */
@@ -236,6 +266,8 @@ export function priceSelection(
   return {
     price,
     name: `${itemName}${variationText}${addonText}`,
+    variation: chosenVariations.map((v) => v.name).join(', '),
+    addons: chosenAddons.map((a) => ({ name: a.name, price: a.price })),
     key: [
       ...chosenVariations.map((v) => `v${v.id}`),
       ...chosenAddons.map((a) => `a${a.id}`),

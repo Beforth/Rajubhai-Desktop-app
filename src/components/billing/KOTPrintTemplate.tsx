@@ -1,3 +1,4 @@
+import { splitAddons } from '../../utils/itemOptions'
 import { printJob } from '../../desktop/printJob'
 import { fs } from '../../desktop/printScale'
 import React, { useEffect, useRef, useState } from 'react'
@@ -245,9 +246,16 @@ export function KOTPrintTemplate({
             {slip.items.map((item) => (
               <React.Fragment key={item.id}>
                 <tr>
-                  <td style={itemNameStyle}>{item.name}</td>
+                  <td style={itemNameStyle}>{splitAddons(item.name, item.addons).title}</td>
                   <td style={qtyStyle}>{item.qty}</td>
                 </tr>
+                {splitAddons(item.name, item.addons).addons.map((addon, index) => (
+                  <tr key={`addon-${index}`}>
+                    <td colSpan={2} style={addonStyle}>
+                      + {addon.name}
+                    </td>
+                  </tr>
+                ))}
                 {item.note ? (
                   <tr>
                     <td colSpan={2} style={noteStyle}>
@@ -387,5 +395,11 @@ const noteStyle: React.CSSProperties = {
   fontSize: fs(13.5),
   fontStyle: 'italic',
   paddingLeft: 4,
+  paddingBottom: 0,
+}
+
+const addonStyle: React.CSSProperties = {
+  fontSize: fs(14),
+  paddingLeft: 10,
   paddingBottom: 0,
 }

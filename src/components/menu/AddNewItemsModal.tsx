@@ -8,6 +8,7 @@ interface AddNewItemsModalProps {
   onSingleItem?: () => void
   onGrid?: () => void
   onSheet?: () => void
+  onModifiers?: () => void
   onAddCombo?: () => void
 }
 
@@ -17,6 +18,7 @@ export function AddNewItemsModal({
   onSingleItem,
   onGrid,
   onSheet,
+  onModifiers,
   onAddCombo,
 }: AddNewItemsModalProps) {
   useEffect(() => {
@@ -128,6 +130,27 @@ export function AddNewItemsModal({
               <span className="mt-1 block text-xs leading-relaxed text-muted">
                 Download an xlsx template, fill it in, and upload to bulk-add
                 items
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onModifiers?.()
+              onClose()
+            }}
+            className="flex w-full cursor-pointer items-start gap-3 rounded-xl border border-line bg-card p-4 text-left transition-colors hover:border-primary/35 hover:bg-page/50"
+          >
+            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <FileSpreadsheet size={20} />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-ink">
+                Import Add-ons &amp; Variations (CSV)
+              </span>
+              <span className="mt-1 block text-xs leading-relaxed text-muted">
+                Upload the add-ons and items files; they are matched to items by name
               </span>
             </span>
           </button>

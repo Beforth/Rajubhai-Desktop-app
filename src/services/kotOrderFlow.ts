@@ -1,3 +1,4 @@
+import { lineChoices } from '../utils/itemOptions'
 import type { KotTicket } from '../mocks/kotViewData'
 import type { TaxBreakdownLine } from '../utils/taxEngine'
 import { getTableSession, upsertTableSession } from '../utils/tableStatusStore'
@@ -50,7 +51,7 @@ export function kotItemsForOrder(
   const itemMap = new Map<string, OrderItemPayload>()
   for (const ticket of tickets) {
     for (const item of ticket.items) {
-      const key = `${item.itemId ?? item.name}|${item.price}|${item.note ?? ''}`
+      const key = `${item.itemId ?? ''}|${item.name}|${item.price}|${item.note ?? ''}`
       const existing = itemMap.get(key)
       if (existing) {
         existing.qty += item.qty
@@ -58,6 +59,7 @@ export function kotItemsForOrder(
       } else {
         itemMap.set(key, {
           name: item.name,
+          ...lineChoices(item),
           note: item.note,
           qty: item.qty,
           unit_price: item.price,

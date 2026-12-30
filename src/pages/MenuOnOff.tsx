@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { showToast } from '../utils/toast'
@@ -10,7 +10,7 @@ import { useAuth } from '../auth/AuthContext'
 import { useMenuChannels } from '../state/MenuChannelsContext'
 import { useNewOrder } from '../state/useNewOrder'
 import { listCategoriesApi, updateItemApi } from '../services/menuService'
-import { fetchCategoryItemsCached, invalidateMenuItems } from '../state/menuItemsCache'
+import { fetchAllItemsCached, fetchCategoryItemsCached, invalidateMenuItems } from '../state/menuItemsCache'
 import type { Category, Item, ItemAvailability } from '../types/menu'
 
 type Platform = 'pos' | 'website' | 'app' | 'swiggy' | 'zomato'
@@ -45,6 +45,9 @@ const ITEM_SWITCH: Partial<Record<Platform, 'show_on_website' | 'show_on_app'>> 
   website: 'show_on_website',
   app: 'show_on_app',
 }
+
+/** Category rail entry that lists the whole menu. */
+const ALL_ITEMS = '__all__'
 
 interface MenuItemRow {
   id: string
@@ -161,15 +164,20 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [encryptedOutletId])
 
+  // The whole menu loads slower than one category: a late answer must not replace a newer pick.
+  const latestCategory = useRef('')
+
   const fetchAllItems = useCallback(
     async (catId: string) => {
       if (!encryptedOutletId || !catId) return
+      latestCategory.current = catId
       setLoading(true)
       try {
-        const cachedItems = await fetchCategoryItemsCached(
-          encryptedOutletId,
-          catId,
-        )
+        const cachedItems =
+          catId === ALL_ITEMS
+            ? await fetchAllItemsCached(encryptedOutletId)
+            : await fetchCategoryItemsCached(encryptedOutletId, catId)
+        if (latestCategory.current !== catId) return
         const allRows = cachedItems.map(toRow)
         const allRaw = new Map<string, Item>(
           cachedItems.map((item) => [item.id, item]),
@@ -177,10 +185,11 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
         setItems(allRows)
         setRawItems(allRaw)
       } catch {
+        if (latestCategory.current !== catId) return
         setItems([])
         setRawItems(new Map())
       } finally {
-        setLoading(false)
+        if (latestCategory.current === catId) setLoading(false)
       }
     },
     [encryptedOutletId],
@@ -195,8 +204,13 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
     return () => { cancelled = true }
   }, [categoryId, fetchAllItems])
 
-  const activeCategory =
-    categories.find((cat) => cat.id === categoryId) ?? categories[0]
+  const rail = [{ id: ALL_ITEMS, name: 'All items' }, ...categories]
+  const activeCategory = rail.find((cat) => cat.id === categoryId) ?? categories[0]
+  const showingAll = categoryId === ALL_ITEMS
+
+  // A change made under "All items" can belong to any category, so drop every cached list.
+  const dropCache = () =>
+    invalidateMenuItems(encryptedOutletId ?? '', showingAll ? undefined : categoryId)
 
   const filtered = useMemo(() => {
     let rows = items
@@ -269,7 +283,7 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
       flip(value)
       try {
         await saveItemSwitch(item.id, field, value)
-        invalidateMenuItems(encryptedOutletId ?? '', categoryId)
+        dropCache()
       } catch (error) {
         showToast(
           error instanceof Error ? error.message : 'Failed to update item availability',
@@ -320,7 +334,7 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
 
     try {
       await updateItemApi(encryptedOutletId!, item.id, { availability: merged })
-      invalidateMenuItems(encryptedOutletId ?? '', categoryId)
+      dropCache()
       // update the raw cache
       setRawItems((prev) => {
         const next = new Map(prev)
@@ -414,7 +428,7 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
       }
     }
 
-    invalidateMenuItems(encryptedOutletId ?? '', categoryId)
+    dropCache()
 
     if (failed > 0) {
       showToast(
@@ -453,7 +467,7 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
         <aside className="menu-on-off-categories hidden md:flex">
           <p className="menu-on-off-categories-header">Categories</p>
           <ul className="menu-on-off-categories-list space-y-0.5">
-            {categories.map((cat) => {
+            {rail.map((cat) => {
               const active = cat.id === categoryId
               return (
                 <li key={cat.id}>
@@ -477,7 +491,7 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
               Categories
             </p>
             <div className="flex gap-1.5 overflow-x-auto pb-1">
-              {categories.map((cat) => {
+              {rail.map((cat) => {
                 const active = cat.id === categoryId
                 return (
                   <button
@@ -504,7 +518,7 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
               <p className="text-xs text-muted">
                 {loading
                   ? 'Loading...'
-                  : `${filtered.length} item${filtered.length === 1 ? '' : 's'} in category`}
+                  : `${filtered.length} item${filtered.length === 1 ? '' : 's'}${showingAll ? '' : ' in category'}`}
               </p>
             </div>
             <div className="relative min-w-[200px] flex-1 sm:max-w-xs sm:flex-none">
@@ -661,14 +675,18 @@ export default function MenuOnOff({ standalone = false }: { standalone?: boolean
                     ? 'Loading...'
                     : search
                       ? 'No matches'
-                      : 'Empty category'}
+                      : showingAll
+                        ? 'No items'
+                        : 'Empty category'}
                 </Badge>
                 <p className="text-sm text-muted">
                   {loading
                     ? 'Fetching items...'
                     : search
                       ? 'No items match your search.'
-                      : 'No items in this category.'}
+                      : showingAll
+                        ? 'No items in the menu.'
+                        : 'No items in this category.'}
                 </p>
               </div>
             ) : (

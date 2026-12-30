@@ -25,7 +25,7 @@ import type { DummyBillData } from '../../components/billing/DummyBillModal'
 
 import { OpenItemModal } from '../../components/billing/OpenItemModal'
 import { ItemOptionsModal } from '../../components/billing/ItemOptionsModal'
-import { matchMenuItemId, type PricedSelection } from '../../utils/itemOptions'
+import { matchMenuItemId, type PricedSelection, lineChoices, type LineChoices } from '../../utils/itemOptions'
 import {
   OTHER_PAYMENT_TYPES,
   type OtherPaymentDetails,
@@ -390,6 +390,7 @@ export default function Billing() {
       items: ticket.items.map((item) => ({
         item_id: item.itemId,
         name: item.name,
+        ...lineChoices(item),
         note: item.note,
         qty: item.qty,
         unit_price: item.price,
@@ -447,7 +448,7 @@ export default function Billing() {
 
   async function createAndSettleServerOrder(params: {
     orderType: KotViewOrderType
-    items: { name: string; qty: number; price: number }[]
+    items: (LineChoices & { name: string; qty: number; price: number })[]
     subtotal: number
     tax: number
     /** Per-tax amounts so the server can re-add the forward slice if it recomputes. */
@@ -469,6 +470,7 @@ export default function Billing() {
     if (!encryptedOutletId) throw new Error('No outlet selected')
     const items = params.items.map((item) => ({
       name: item.name,
+      ...lineChoices(item),
       qty: item.qty,
       unit_price: item.price,
       total_price: Math.round(item.price * item.qty * 100) / 100,
@@ -814,6 +816,7 @@ export default function Billing() {
             id: `paid-${paidTicket.id}-${index}`,
             itemId: item.itemId ?? matchMenuItemId(item.name, menuItems),
             name: item.name,
+            ...lineChoices(item),
             price: item.price,
             qty: item.qty,
             note: item.note || undefined,
@@ -947,6 +950,7 @@ export default function Billing() {
           id: `advance-${booking.id}-${index}`,
           itemId: matchMenuItemId(item.name, menuItems),
           name: item.name,
+          ...lineChoices(item),
           price: Number(item.unit_price || 0),
           qty: Number(item.qty || 0),
           note: item.note || undefined,
@@ -1022,6 +1026,7 @@ export default function Billing() {
           id: `order-${order.id}-${index}`,
           itemId: matchMenuItemId(item.name, menuItems),
           name: item.name,
+          ...lineChoices(item),
           price: Number(item.unit_price || 0),
           qty: Number(item.qty || 0),
           note: item.note || undefined,
@@ -1167,6 +1172,7 @@ export default function Billing() {
         id: `line-${item.id}-${Date.now()}`,
         itemId: item.id,
         name: priced.name,
+        ...lineChoices(priced),
         price: priced.price,
         qty: 1,
         optionKey: priced.key,
@@ -1625,6 +1631,7 @@ export default function Billing() {
         // tax engine as the live cart — a table bill is mostly KOT lines.
         itemId: item.itemId,
         name: item.name,
+        ...lineChoices(item),
         qty: item.qty,
         price: item.price,
         note: item.note,
@@ -1740,6 +1747,7 @@ export default function Billing() {
         id: line.id,
         itemId: line.itemId,
         name: line.name,
+        ...lineChoices(line),
         qty: line.qty,
         price: line.price,
         note: line.note,
@@ -1761,18 +1769,19 @@ export default function Billing() {
     // True once "It's Paid" closed the order on the server.
     let paidNow = false
 
-    let items: {
+    let items: (LineChoices & {
       name: string
       qty: number
       price: number
       kotNo?: number
-    }[]
+    })[]
     let kotCount: number
 
     const kotsSnapshot = tableKotSummary
     const kotItems = kotsSnapshot.flatMap((kot) =>
       kot.items.map((item) => ({
         name: item.name,
+        ...lineChoices(item),
         qty: item.qty,
         price: item.price,
         kotNo: kot.kotNo,
@@ -1786,6 +1795,7 @@ export default function Billing() {
       items = [
         ...lines.map((line) => ({
           name: line.name,
+          ...lineChoices(line),
           qty: line.qty,
           price: line.price,
         })),
@@ -1925,6 +1935,7 @@ export default function Billing() {
           grand_total: computedTotal,
           items: items.map((item) => ({
             name: item.name,
+            ...lineChoices(item),
             qty: item.qty,
             unit_price: item.price,
             total_price: Math.round(item.price * item.qty * 100) / 100,
@@ -2193,6 +2204,7 @@ export default function Billing() {
     const kotItems = tableKotSummary.flatMap((kot) =>
       kot.items.map((item) => ({
         name: item.name,
+        ...lineChoices(item),
         qty: item.qty,
         price: item.price,
       })),
@@ -2209,6 +2221,7 @@ export default function Billing() {
       const items = [
         ...lines.map((line) => ({
           name: line.name,
+          ...lineChoices(line),
           qty: line.qty,
           unit_price: line.price,
           total_price: Math.round(line.price * line.qty * 100) / 100,
@@ -2216,6 +2229,7 @@ export default function Billing() {
         ...billedKots.flatMap((kot) =>
           kot.items.map((item) => ({
             name: item.name,
+            ...lineChoices(item),
             qty: item.qty,
             unit_price: item.price,
             total_price: Math.round(item.price * item.qty * 100) / 100,
@@ -2310,6 +2324,7 @@ export default function Billing() {
       const items = [
         ...lines.map((line) => ({
           name: line.name,
+          ...lineChoices(line),
           qty: line.qty,
           price: line.price,
         })),
@@ -2323,6 +2338,7 @@ export default function Billing() {
       const unsent = lines.map((line) => ({
         itemId: line.itemId,
         name: line.name,
+        ...lineChoices(line),
         qty: line.qty,
         price: line.price,
       }))
@@ -2340,6 +2356,7 @@ export default function Billing() {
                 items: unsent.map((item) => ({
                   item_id: item.itemId,
                   name: item.name,
+                  ...lineChoices(item),
                   qty: item.qty,
                   unit_price: item.price,
                   total_price: Math.round(item.price * item.qty * 100) / 100,
@@ -2645,6 +2662,7 @@ export default function Billing() {
         const syncItems = [
           ...lines.map((line) => ({
             name: line.name,
+            ...lineChoices(line),
             qty: line.qty,
             unit_price: line.price,
             total_price: Math.round(line.price * line.qty * 100) / 100,
@@ -2652,6 +2670,7 @@ export default function Billing() {
           ...billedKots.flatMap((kot) =>
             kot.items.map((item) => ({
               name: item.name,
+              ...lineChoices(item),
               qty: item.qty,
               unit_price: item.price,
               total_price: Math.round(item.price * item.qty * 100) / 100,
@@ -2732,6 +2751,7 @@ export default function Billing() {
             createdAt: Date.now(),
             items: syncItems.map((item) => ({
               name: item.name,
+              ...lineChoices(item),
               qty: item.qty,
               price: item.unit_price,
             })),
@@ -3033,6 +3053,7 @@ export default function Billing() {
                       .filter((line) => group.includes(line.id))
                       .map((line) => ({
                         name: line.name,
+                        ...lineChoices(line),
                         note: line.note,
                         qty: line.qty,
                         unit_price: line.price,
@@ -3060,6 +3081,7 @@ export default function Billing() {
           const kotRows = tableKotSummary.flatMap((kot) =>
             kot.items.map((item) => ({
               name: item.name,
+              ...lineChoices(item),
               qty: item.qty,
               price: item.price,
             })),

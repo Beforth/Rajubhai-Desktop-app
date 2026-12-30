@@ -1,3 +1,4 @@
+import { lineChoices, type LineChoices } from '../utils/itemOptions'
 import { apiRequest } from './apiClient'
 import { downloadXlsx } from './menuService'
 import { AUTH_TOKEN_KEY } from '../auth/storage'
@@ -18,7 +19,7 @@ import type { TaxBreakdownLine } from '../utils/taxEngine'
 export type OrderType = 'dine-in' | 'delivery' | 'pick-up'
 export type OrderStatus = 'saved' | 'printed' | 'cancelled' | 'paid'
 
-export interface OrderItemDto {
+export interface OrderItemDto extends LineChoices {
   name: string
   note: string
   qty: string
@@ -152,7 +153,7 @@ export type KotRowStatus =
   | 'Cancelled'
 export type KotSource = 'billing' | 'captain'
 
-export interface KotItemDto {
+export interface KotItemDto extends LineChoices {
   name?: string
   item_name?: string
   qty?: number
@@ -270,7 +271,7 @@ export type AdvanceOrderStatus =
   | 'completed'
   | 'cancelled'
 
-export interface AdvanceOrderItemDto {
+export interface AdvanceOrderItemDto extends LineChoices {
   name: string
   note: string
   qty: string
@@ -303,7 +304,7 @@ export interface AdvanceOrderDto {
 
 // ─── write payloads ───────────────────────────────────────────────────────
 
-export interface OrderItemPayload {
+export interface OrderItemPayload extends LineChoices {
   name: string
   note?: string
   qty: number
@@ -895,7 +896,7 @@ export async function listAdvanceOrdersApi(
   )
 }
 
-export interface AdvanceOrderItemPayload {
+export interface AdvanceOrderItemPayload extends LineChoices {
   name: string
   note?: string
   qty: number
@@ -1306,6 +1307,7 @@ function kotEventItems(dto: KotDto | KotEventData): KotViewItem[] {
     name: entry.name ?? entry.item_name ?? 'Item',
     qty: entry.qty ?? entry.quantity ?? 1,
     price: Number(entry.unit_price) || 0,
+    ...lineChoices(entry),
     // The kitchen needs the cook's note ("Extra spicy"); it was dropped here,
     // so a ticket that arrived from the server lost it.
     ...(entry.note ? { note: entry.note } : {}),

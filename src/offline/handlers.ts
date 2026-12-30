@@ -1,3 +1,4 @@
+import { lineChoices, type LineChoices } from '../utils/itemOptions'
 import { ApiError } from '../services/apiClient'
 import type { DraftBillDto, KotDto, OrderDto, OrderItemDto } from '../services/orderService'
 import { newLocalId, readLedger, withLedger, type Ledger } from './ledger'
@@ -24,6 +25,7 @@ function itemsOf(raw: unknown): OrderItemDto[] {
     qty: String(item.qty ?? 1),
     unit_price: money(item.unit_price),
     total_price: money(item.total_price),
+    ...lineChoices(item as LineChoices),
   }))
 }
 

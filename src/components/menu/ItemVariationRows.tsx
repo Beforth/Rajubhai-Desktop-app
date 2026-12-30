@@ -12,6 +12,10 @@ interface ItemVariationRowsProps {
   onVariationEnabledChange: (enabled: boolean) => void
   considerAddon: boolean
   onConsiderAddonChange: (consider: boolean) => void
+  addonEnabled: boolean
+  onAddonEnabledChange: (enabled: boolean) => void
+  /** Add-on groups for the whole item, shown unless they are chosen per variation. */
+  addonPicker: React.ReactNode
   rows: VariationRowState[]
   onRowsChange: (rows: VariationRowState[]) => void
   variationOptions: Option[]
@@ -43,15 +47,19 @@ function Field({
 }
 
 /**
- * The item form's Variation / Add-on block: a Variation switch, a "consider
- * add-ons on item variations" switch, and one row per variation with its own
- * price, container charge, SAP code, profit margin and add-on groups.
+ * The item form's Variation / Add-on block: separate Variation and Addon
+ * switches, one row per variation with its own price, container charge, SAP code
+ * and profit margin, and add-on groups for the whole item or (with "consider
+ * add-ons on item variations") per variation.
  */
 export function ItemVariationRows({
   variationEnabled,
   onVariationEnabledChange,
   considerAddon,
   onConsiderAddonChange,
+  addonEnabled,
+  onAddonEnabledChange,
+  addonPicker,
   rows,
   onRowsChange,
   variationOptions,
@@ -62,6 +70,8 @@ export function ItemVariationRows({
   function patch(key: string, change: Partial<VariationRowState>) {
     onRowsChange(rows.map((row) => (row.key === key ? { ...row, ...change } : row)))
   }
+
+  const perVariation = variationEnabled && addonEnabled && considerAddon
 
   function toggleAddonGroup(row: VariationRowState, groupId: string) {
     patch(row.key, {
@@ -94,7 +104,16 @@ export function ItemVariationRows({
             />
             Variation
           </label>
-          {variationEnabled ? (
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink">
+            <input
+              type="checkbox"
+              checked={addonEnabled}
+              onChange={(event) => onAddonEnabledChange(event.target.checked)}
+              className="size-4 accent-primary"
+            />
+            Addon
+          </label>
+          {variationEnabled && addonEnabled ? (
             <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink">
               <input
                 type="checkbox"
@@ -214,7 +233,7 @@ export function ItemVariationRows({
                   </div>
                 </div>
 
-                {considerAddon ? (
+                {perVariation ? (
                   <div className="mt-4">
                     <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink">
                       <input
@@ -263,6 +282,12 @@ export function ItemVariationRows({
               </div>
             )
           })}
+        </div>
+      ) : null}
+
+      {addonEnabled && !perVariation ? (
+        <div className={`p-4 ${variationEnabled ? 'border-t border-line' : ''}`}>
+          <div className="max-w-md">{addonPicker}</div>
         </div>
       ) : null}
     </div>

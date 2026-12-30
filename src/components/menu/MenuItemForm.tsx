@@ -365,6 +365,11 @@ export function MenuItemForm({
   const [considerAddon, setConsiderAddon] = useState(
     Boolean(item?.flags?.consider_addon_on_variations),
   )
+  // Add-ons stand on their own: an item may have them with or without variations.
+  const [addonEnabled, setAddonEnabled] = useState(
+    () => (item?.addon_groups?.length ?? 0) > 0 || Boolean(item?.flags?.consider_addon_on_variations),
+  )
+  const addonsPerVariation = variationEnabled && addonEnabled && considerAddon
   const [showVariationErrors, setShowVariationErrors] = useState(false)
   // Only the rows of a ticked Variation switch count.
   const activeVariationRows = useMemo(
@@ -377,6 +382,11 @@ export function MenuItemForm({
   )
   const [variationsTouched, setVariationsTouched] = useState(false)
   const [addonsTouched, setAddonsTouched] = useState(false)
+  // Groups for the item as a whole; none when add-ons are off or chosen per variation.
+  const itemAddonGroupIds = useMemo(
+    () => (addonEnabled && !addonsPerVariation ? addonGroupIds : []),
+    [addonEnabled, addonsPerVariation, addonGroupIds],
+  )
   const [channelPrices, setChannelPrices] = useState(() =>
     initChannelPrices(channels, item),
   )
@@ -400,8 +410,8 @@ export function MenuItemForm({
         !variationsTouched &&
         initialTags.some((tag) => tag === 'V+' || tag === 'V'))
     const hasAddons =
-      addonGroupIds.length > 0 ||
-      (considerAddon && activeVariationRows.some((row) => row.addonGroupIds.length > 0)) ||
+      itemAddonGroupIds.length > 0 ||
+      (addonsPerVariation && activeVariationRows.some((row) => row.addonGroupIds.length > 0)) ||
       (mode === 'edit' && !addonsTouched && initialTags.includes('A'))
     if (hasVariations) active.push('V+', 'V')
     if (hasAddons) active.push('A')
@@ -425,9 +435,9 @@ export function MenuItemForm({
     mode,
     initialTags,
     activeVariationRows,
-    considerAddon,
+    addonsPerVariation,
     variationsTouched,
-    addonGroupIds,
+    itemAddonGroupIds,
     addonsTouched,
     flags.set_as_favorite,
     dineInChannelId,
@@ -560,10 +570,14 @@ export function MenuItemForm({
       )
       return
     }
-    const box = document.getElementById(`item-form-${kind}`)
-    box?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    box?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus({
-      preventScroll: true,
+    if (kind === 'addons') setAddonEnabled(true)
+    // Next tick: the add-on list may only just have been switched on.
+    window.setTimeout(() => {
+      const box = document.getElementById(`item-form-${kind}`)
+      box?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      box?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus({
+        preventScroll: true,
+      })
     })
     setFlashList(kind)
     window.setTimeout(() => setFlashList(null), 1800)
@@ -596,7 +610,10 @@ export function MenuItemForm({
       showError('Select a category')
       return
     }
-    if (basePrice.trim() === '' || Number.isNaN(Number(basePrice)) || Number(basePrice) <= 0) {
+    // An item sold by variation needs no price of its own.
+    const price = Number(basePrice)
+    const priceOk = activeVariationRows.length > 0 ? price >= 0 : price > 0
+    if (basePrice.trim() === '' || !priceOk) {
       showError('Enter a valid base price')
       return
     }
@@ -637,7 +654,7 @@ export function MenuItemForm({
       stock_status: stockStatus,
       rank: Number(rank) || 0,
       is_active: isActive,
-      flags: { ...flags, consider_addon_on_variations: variationEnabled && considerAddon },
+      flags: { ...flags, consider_addon_on_variations: addonsPerVariation },
       sap_code: sapCode.trim(),
       hsn_code: hsnCode.trim(),
       fsn_code: fsnCode.trim(),
@@ -656,13 +673,13 @@ export function MenuItemForm({
               sap_code: row.sapCode.trim(),
               profit_margin: numberOrNull(row.profitMargin),
               addon_group_ids:
-                considerAddon && row.allowAddon ? row.addonGroupIds : [],
+                addonsPerVariation && row.allowAddon ? row.addonGroupIds : [],
             })),
           }
         : {}),
       ...(mode === 'edit'
-        ? { ...(addonsTouched ? { addon_group_ids: addonGroupIds } : {}) }
-        : { addon_group_ids: addonGroupIds }),
+        ? { ...(addonsTouched ? { addon_group_ids: itemAddonGroupIds } : {}) }
+        : { addon_group_ids: itemAddonGroupIds }),
       area_prices: channels.map((channel) => ({
         outlet_channel_id: channel.id,
         price:
@@ -1076,7 +1093,7 @@ export function MenuItemForm({
       </Section>
 
       {/* ── Assignments ── */}
-      <Section icon={<span className="text-xs font-bold">T</span>} title="Taxes & Addons">
+      <Section icon={<span className="text-xs font-bold">T</span>} title="Taxes">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           <CheckboxList
             label="Taxes"
@@ -1088,8 +1105,30 @@ export function MenuItemForm({
             }}
             addNewLabel="+ Add Tax"
           />
-          {/* With add-ons per variation, each variation row picks its own groups below. */}
-          {!(variationEnabled && considerAddon) ? (
+        </div>
+      </Section>
+
+      <Section icon={<span className="text-xs font-bold">V</span>} title="Variation / Addon">
+        <ItemVariationRows
+          variationEnabled={variationEnabled}
+          onVariationEnabledChange={(enabled) => {
+            setVariationsTouched(true)
+            setVariationEnabled(enabled)
+          }}
+          considerAddon={considerAddon}
+          onConsiderAddonChange={(consider) => {
+            setVariationsTouched(true)
+            // Save what the item-level list will show after the switch.
+            setAddonsTouched(true)
+            setConsiderAddon(consider)
+          }}
+          addonEnabled={addonEnabled}
+          onAddonEnabledChange={(enabled) => {
+            setVariationsTouched(true)
+            setAddonsTouched(true)
+            setAddonEnabled(enabled)
+          }}
+          addonPicker={
             <CheckboxList
               id="item-form-addons"
               highlight={flashList === 'addons'}
@@ -1105,22 +1144,7 @@ export function MenuItemForm({
               }}
               addNewLabel="+ Add Addon Group"
             />
-          ) : null}
-        </div>
-      </Section>
-
-      <Section icon={<span className="text-xs font-bold">V</span>} title="Variation / Addon">
-        <ItemVariationRows
-          variationEnabled={variationEnabled}
-          onVariationEnabledChange={(enabled) => {
-            setVariationsTouched(true)
-            setVariationEnabled(enabled)
-          }}
-          considerAddon={considerAddon}
-          onConsiderAddonChange={(consider) => {
-            setVariationsTouched(true)
-            setConsiderAddon(consider)
-          }}
+          }
           rows={variationRows}
           onRowsChange={(rows) => {
             setVariationsTouched(true)

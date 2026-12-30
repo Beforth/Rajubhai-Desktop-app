@@ -31,7 +31,7 @@ import { ProgressBar } from '../common/ProgressBar'
 
 // ── constants ──────────────────────────────────────────────────────────────
 
-const ACCEPTED = '.xlsx'
+const ACCEPTED = '.xlsx,.csv'
 /** 5 MB — xlsx files with 500 rows are well under this. */
 const MAX_BYTES = 5 * 1024 * 1024
 const MAX_ROWS = 500
@@ -91,6 +91,8 @@ interface ImportSheetCsvModalProps {
   categories?: unknown[]
   initialCategoryId?: string
   onSaved: () => void
+  /** A .csv is an items export: the add-ons & variations import takes it. */
+  onCsv: (file: File) => void
 }
 
 // ── component ──────────────────────────────────────────────────────────────
@@ -99,6 +101,7 @@ export function ImportSheetCsvModal({
   open,
   onClose,
   onSaved,
+  onCsv,
 }: ImportSheetCsvModalProps) {
   const { encryptedOutletId } = useAuth()
 
@@ -175,8 +178,12 @@ export function ImportSheetCsvModal({
   function acceptFile(file: File | undefined) {
     if (!file) return
     setFileError('')
+    if (file.name.toLowerCase().endsWith('.csv')) {
+      onCsv(file)
+      return
+    }
     if (!file.name.toLowerCase().endsWith('.xlsx')) {
-      setFileError('Please choose an .xlsx file.')
+      setFileError('Please choose an .xlsx or .csv file.')
       return
     }
     if (file.size > MAX_BYTES) {
@@ -452,10 +459,10 @@ export function ImportSheetCsvModal({
                 ) : (
                   <>
                     <p className="text-sm font-semibold text-ink">
-                      Drag &amp; drop your xlsx here
+                      Drag &amp; drop your xlsx or items csv here
                     </p>
                     <p className="mt-1 text-sm text-muted">
-                      or click to browse — .xlsx only, max 5 MB
+                      or click to browse — .xlsx, or an items .csv with add-ons and variations
                     </p>
                   </>
                 )}

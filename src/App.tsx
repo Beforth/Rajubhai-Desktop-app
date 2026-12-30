@@ -19,6 +19,7 @@ import Billing from './pages/billing/Billing'
 import MenuManagement from './pages/MenuManagement'
 import Feedback from './pages/Feedback'
 import BillingSettings from './pages/billing/BillingSettings'
+import BillingToasts from './pages/billing/BillingToasts'
 import BillingCashFlow from './pages/billing/BillingCashFlow'
 import NotificationListing from './pages/billing/NotificationListing'
 import BillerProfiles from './pages/billing/BillerProfiles'
@@ -334,6 +335,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <DisplaySettings standalone />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/billing/settings/toasts"
+            element={
+              <ProtectedRoute>
+                <BillingToasts />
               </ProtectedRoute>
             }
           />

@@ -1,3 +1,4 @@
+import type { LineChoices } from '../../utils/itemOptions'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { showToast } from '../../utils/toast'
@@ -96,7 +97,7 @@ export interface BillChargesSnapshot {
 }
 export type PaymentMethod = 'cash' | 'card' | 'due' | 'other' | 'part'
 
-export interface CartLine {
+export interface CartLine extends LineChoices {
   id: string
   itemId: string
   name: string
@@ -1258,7 +1259,7 @@ export function BillPanel({
                           className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 px-3 py-2.5"
                         >
                           <span className="min-w-0">
-                            <span className="block truncate text-sm font-medium text-ink">
+                            <span data-tooltip={line.name} className="block truncate text-sm font-medium text-ink">
                               {line.name}
                             </span>
                             {line.note ? (

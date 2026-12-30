@@ -318,6 +318,46 @@ export async function importItemsSheetApi(
   )
 }
 
+export interface ModifierImportResult {
+  dry_run: boolean
+  summary: Record<
+    | 'groups_created'
+    | 'groups_updated'
+    | 'addons_created'
+    | 'addons_updated'
+    | 'variations_created'
+    | 'items_created'
+    | 'items_updated'
+    | 'items_unchanged'
+    | 'items_failed'
+    | 'items_replaced',
+    number
+  >
+  items: {
+    name: string
+    action: 'create' | 'replace' | 'update' | 'unchanged' | 'error'
+    detail: string
+    message: string | null
+  }[]
+  errors: string[]
+}
+
+/** Add-on groups and item variations / add-ons from CSV; `dryRun` saves nothing. */
+export async function importModifiersApi(
+  outletId: string,
+  files: { addons: File | null; items: File | null },
+  dryRun: boolean,
+): Promise<ModifierImportResult> {
+  const form = new FormData()
+  if (files.addons) form.append('addons_file', files.addons)
+  if (files.items) form.append('items_file', files.items)
+  return multipartApiRequest<ModifierImportResult>(
+    menusPath(outletId, `/items/modifiers-import/${dryRun ? '?dry_run=1' : ''}`),
+    form,
+    { method: 'POST', token: authToken() },
+  )
+}
+
 /** The 11 column headers that the xlsx template must have. */
 export const SHEET_TEMPLATE_HEADERS = [
   'Master Category',

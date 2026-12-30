@@ -13,6 +13,7 @@ import {
 import { MenuPageShell } from '../components/layout/MenuPageShell'
 import {
   ActionDropdown,
+  ImportExcelDropdown,
   OutlineButton,
   PrimaryButton,
   RowActionButton,
@@ -25,6 +26,8 @@ import { updateVariationGroupApi } from '../services/menuService'
 import type { Variation, VariationGroup } from '../types/menu'
 import { groupVariationsPayload } from '../utils/variationGroupPayload'
 import { useMenuReference } from '../state/MenuReferenceContext'
+import { ImportModifiersModal } from '../components/menu/ImportModifiersModal'
+import { downloadCsv } from '../utils/downloadFile'
 
 const SEARCH_BY_OPTIONS = [
   { value: 'all', label: 'All' },
@@ -169,6 +172,7 @@ export default function VariantsManagement() {
   const [changesName, setChangesName] = useState<string | null>(null)
   const [editing, setEditing] = useState<VariantRow | null>(null)
   const [adding, setAdding] = useState(false)
+  const [importing, setImporting] = useState(false)
 
   const { variationGroups: refVariationGroups, reload } = useMenuReference([
     'variationGroups',
@@ -276,6 +280,16 @@ export default function VariantsManagement() {
           ]}
         />
         <OutlineButton variant="gray">Bulk Update</OutlineButton>
+        <ImportExcelDropdown
+          onUpload={() => setImporting(true)}
+          onDownloadSample={() =>
+            downloadCsv(
+              ['Name', 'Category', 'Price', 'Variation_group_name', 'Variation', 'Variation_Price', 'Variation', 'Variation_Price'],
+              [['Cheese Pizza', 'Pizza', 0, 'Customisation', 'Regular', 179, 'Large', 299]],
+              'item-variations-sample.csv',
+            )
+          }
+        />
       </div>
 
       <div className="mb-4 rounded-lg border border-line bg-card p-4">
@@ -410,6 +424,12 @@ export default function VariantsManagement() {
         </table>
       </div>
 
+      {importing && (
+        <ImportModifiersModal
+          onClose={() => setImporting(false)}
+          onSaved={() => void reload('variationGroups', { force: true })}
+        />
+      )}
       <VariationItemModal
         open={adding || editing !== null}
         outletId={encryptedOutletId ?? ''}

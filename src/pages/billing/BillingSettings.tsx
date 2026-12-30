@@ -5,6 +5,7 @@ import {
   Calculator,
   CalendarClock,
   LifeBuoy,
+  MessageSquare,
   Monitor,
   QrCode,
   ReceiptText,
@@ -43,6 +44,12 @@ const SECTIONS: SettingSection[] = [
         description: 'Customise what appears on the billing screen.',
         icon: <Monitor {...ICON_PROPS} />,
         to: '/billing/settings/display',
+      },
+      {
+        label: 'Toast Messages',
+        description: 'Choose which pop-up messages to keep or remove.',
+        icon: <MessageSquare {...ICON_PROPS} />,
+        to: '/billing/settings/toasts',
       },
       {
         label: 'Calculations',

@@ -26,6 +26,8 @@ import { ShowChangesModal } from '../components/menu/ShowChangesModal'
 import { PaginationControls } from '../components/common/PaginationControls'
 import type { AddonGroup } from '../types/menu'
 import { useMenuReference } from '../state/MenuReferenceContext'
+import { ImportModifiersModal } from '../components/menu/ImportModifiersModal'
+import { downloadCsv } from '../utils/downloadFile'
 
 export default function AddonsManagement() {
   const navigate = useNavigate()
@@ -41,6 +43,7 @@ export default function AddonsManagement() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [viewing, setViewing] = useState<AddonGroup | null>(null)
   const [changesName, setChangesName] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
 
   const { addonGroups: refAddonGroups, reload } = useMenuReference([
     'addonGroups',
@@ -126,22 +129,19 @@ export default function AddonsManagement() {
   }
 
   function handleDownloadSample() {
-    const csv =
-      'Department Name,Online Display Name,Rank,Status\nCheese,Cheese,1,Active\n'
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'addon-groups-sample.csv'
-    link.click()
-    URL.revokeObjectURL(url)
-  }
-
-  function handleUpload() {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = '.csv,.xlsx,.xls'
-    input.click()
+    downloadCsv(
+      [
+        'Addon_Group_Name',
+        'Addon_Min',
+        'Addon_Max',
+        'Addon_Item_Selection',
+        'Addon_Item_Name',
+        'Addon_Item_Price',
+        'Attribute',
+      ],
+      [['Cheese', 0, 1, 'M', 'Extra Cheese', 20, 'veg']],
+      'addons-sample.csv',
+    )
   }
 
   return (
@@ -182,7 +182,7 @@ export default function AddonsManagement() {
         />
         <OutlineButton variant="gray">Export Excel</OutlineButton>
         <ImportExcelDropdown
-          onUpload={handleUpload}
+          onUpload={() => setImporting(true)}
           onDownloadSample={handleDownloadSample}
         />
       </div>
@@ -348,6 +348,12 @@ export default function AddonsManagement() {
         change order/rank.
       </p>
 
+      {importing && (
+        <ImportModifiersModal
+          onClose={() => setImporting(false)}
+          onSaved={() => void reload('addonGroups', { force: true })}
+        />
+      )}
       <AddonGroupDetailsModal
         open={Boolean(viewing)}
         group={viewing}

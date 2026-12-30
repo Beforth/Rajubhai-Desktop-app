@@ -4,9 +4,9 @@ import { CircleCheck, Sparkles, X } from 'lucide-react'
 import { brand } from '../../theme/brand'
 
 /**
- * One entry per working day, newest first. Each day gets the next version
- * number, so the number (not a date) is what people quote: add a new entry on
- * top for each day's changes and raise `brand.appVersion` to match it.
+ * Newest first, written for the people using the POS. Add an entry on top for
+ * each release and set `brand.appVersion` to the desktop app's version, so the
+ * number here is the one the update message shows.
  */
 export interface ChangelogEntry {
   version: string
@@ -15,6 +15,143 @@ export interface ChangelogEntry {
 }
 
 export const changelogEntries: ChangelogEntry[] = [
+  {
+    version: '1.0.26',
+    title: 'Movable Offline badge and a reload key',
+    items: [
+      'Windows app: drag the Offline badge anywhere on the screen; it stays where you leave it',
+      'Windows app: Ctrl+Shift+R reloads the screen instead of opening Day End Summary (Ctrl+R still opens it)',
+    ],
+  },
+  {
+    version: '1.0.25',
+    title: 'Offline billing, printing and report search',
+    items: [
+      'Bills and KOTs print at full size; they could come out small, mostly when offline',
+      'Windows app: a bill printed without internet now carries the outlet logo',
+      'Windows app: signing in without internet is much quicker',
+      'Bill, cancellation, discount, due, online order and KOT reports have a Mobile column, so a customer can be searched by name or mobile',
+      'Windows app: a new update is announced within about a minute, after you sign in, in a card that matches the app',
+    ],
+  },
+  {
+    version: '1.0.24',
+    title: 'Rider tracking, Windows app screens and printer warning',
+    items: [
+      'Customers tracking a delivery order see "Searching for Rider" and "Rider Allocated", on the website and in the food app',
+      'Food app: search for the delivery address and set the pin on a map',
+      'Windows app: Reports, Table View, Screens and Customer Display now open from the menu',
+      'Windows app: a warning appears when the printer is offline or unplugged',
+    ],
+  },
+  {
+    version: '1.0.23',
+    title: 'Windows app and faster billing',
+    items: [
+      'Windows app for the billing counter: bills and KOTs print without a print box, on the printers you choose',
+      'The Windows app updates itself (now or later), and has a Check for updates button',
+      'Web POS: Download app installs the Windows app, or adds the POS as a web app',
+      'Saving a bill is quicker, the menu opens faster and Billing uses less internet while idle',
+      'Type a bill number in the Bill No box and press Enter to open that bill',
+      'A KOT opened from Live Orders has a Cancel button',
+      'A Super Admin goes straight back to the last outlet after signing in',
+    ],
+  },
+  {
+    version: '1.0.22',
+    title: 'Offline billing, delivery riders and Super Admin',
+    items: [
+      'Windows app: billing, KOTs and printing keep working without internet, and bills upload when the connection is back',
+      'A delivery rider (Mangwale) is booked when a website or food app delivery order is accepted, for outlets where it is set up',
+      'Website checkout suggests addresses, can use the current location and shows a map pin',
+      'Website customers can cancel an order until the restaurant accepts it',
+      'Online orders print their bill and KOT when accepted (Zomato, Swiggy, website and food app)',
+      'New Super Admin role; only a Super Admin can add outlets',
+      'Users are listed per outlet, and switching outlet shows that outlet\'s own users',
+    ],
+  },
+  {
+    version: '1.0.21',
+    title: 'Online orders, cancellations and Chaat KOT',
+    items: [
+      'Online Orders panel in the billing header: accept website and app orders without leaving the bill',
+      'Chaat items print on their own KOT slip',
+      'Cancel Order from All Orders or from a running bill, and print the cancelled bill',
+      'All Orders shows website and app orders separately',
+      'The Other payment type and the customer details open as popups, and the customer popup can be dragged',
+      'Executive Sales Summary adds order type, payment mode, online, web and advance order sections, and average per customer',
+      'Parcel orders read "Parcel" on the KOT and the kitchen screen',
+    ],
+  },
+  {
+    version: '1.0.20',
+    title: 'Kitchen login and install as an app',
+    items: [
+      'Kitchen users: a kitchen-only login that stays on the Kitchen Screens',
+      'Kitchen Screens can be filtered by menu category and item',
+      'The web POS can be installed as an app from the browser',
+    ],
+  },
+  {
+    version: '1.0.19',
+    title: 'Takeaway, online payment and website / app switches',
+    items: [
+      'Website and food app take takeaway orders, at parcel prices with no delivery charge',
+      'Website orders can be paid online with Razorpay, where online payment is set up',
+      'Each item has separate on / off switches for the website and the food app',
+      'Billing reports can be filtered by payment method',
+      'A settled ticket opens as its original bill, so the sale is not recorded twice',
+    ],
+  },
+  {
+    version: '1.0.18',
+    title: 'Action Center and more inventory tools',
+    items: [
+      'Dashboard Action Center shows real counts and links to the items that need attention',
+      'Dashboard totals show UPI apart from Card, and the sales chart shows delivery separately',
+      'Purchases can be linked to purchase orders and carry batches',
+      'More inventory reports, including incoming purchase orders, orderwise consumption, food costing and purchase bill payments',
+      'Inventory entries have Other details, preferences and a change log',
+    ],
+  },
+  {
+    version: '1.0.17',
+    title: 'Activity logs and accounting screens',
+    items: [
+      'User Logs show real history: online store, online item on / off, auto accept changes, closing hours, expenses and withdrawals',
+      'Expense and Withdrawal management with titles, totals and details',
+      'Service Payment History shows real records, and Utility Bill Operators can be added and edited',
+    ],
+  },
+  {
+    version: '1.0.16',
+    title: 'Finance, customer accounts and the food app',
+    items: [
+      'Finance Dashboard, Transactions and Expenses show real figures from your bills, expenses, withdrawals and Swiggy / Zomato orders',
+      'GST information is saved for the outlet',
+      'Virtual Wallet: create wallets, top up and see the history',
+      'Website and food app customers can sign in, see past orders and save addresses',
+      'The food app follows the order status live',
+    ],
+  },
+  {
+    version: '1.0.15',
+    title: 'Order sound and clearer prints',
+    items: [
+      'A new online order rings until someone answers it',
+      'Bills and KOTs print in larger, clearer lettering',
+    ],
+  },
+  {
+    version: '1.0.14',
+    title: 'Website ordering and inventory reports',
+    items: [
+      'Customers can order from the website, and the orders arrive on Accept Orders',
+      'Website orders can be marked out for delivery and delivered; Preparing is started from the kitchen screen, and the cooking note reaches the kitchen',
+      'Inventory reports show real data: Stock Summary, Opening - Closing, Consumption, Manual Stock Entry, Stock Timewise, Recipe Costing, Payment Ledger, and Supplier and Transfer Payments',
+      'The Suppliers list is real, and raw materials can be searched by barcode',
+    ],
+  },
   {
     version: '1.0.13',
     title: 'Finished goods, goods categories and billing-to-inventory stock',

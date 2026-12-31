@@ -30,6 +30,10 @@ export interface OutletSummary {
   currency: string
   serving_type: string
   seating_capacity: string
+  /** Slugs of the menu channels switched on. */
+  menu_channels?: string[]
+  /** Listed on the website and app. */
+  website_enabled?: boolean
   restaurant_types: string[]
   cuisines: string[]
   online_channels: string[]
@@ -100,6 +104,8 @@ export interface OutletCreatePayload {
   timezone?: string
   seating_capacity?: string
   online_channels?: string[]
+  menu_channels?: string[]
+  website_enabled?: boolean
   cuisines?: string[]
   address_line1: string
   address_line2?: string

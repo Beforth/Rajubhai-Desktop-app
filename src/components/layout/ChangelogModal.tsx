@@ -19,6 +19,16 @@ export interface ChangelogEntry {
 export const changelogEntries: ChangelogEntry[] = [
   {
     date: '31 Dec 2026',
+    version: '1.0.30',
+    title: 'Choose menu channels when adding an outlet',
+    items: [
+      'Add Outlet and Edit Outlet have a new Menu Channels tab (Super Admin): choose what the outlet sells on, and tick Show on website and app',
+      'Fixed: Edit Outlet opened blank because the timings could not load',
+      'Fixed: a new outlet name was not saved, and deleting an outlet did not work',
+    ],
+  },
+  {
+    date: '31 Dec 2026',
     version: '1.0.29',
     title: 'Day close now happens automatically',
     items: [

@@ -9,6 +9,7 @@ import {
   Clock,
   CreditCard,
   FileText,
+  LayoutList,
   MapPin,
   Plus,
   Receipt,
@@ -78,6 +79,19 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
 
 const inputClass =
   'h-10 w-full rounded-md border border-line bg-card px-3 text-sm text-ink outline-none focus:border-primary'
+
+const MENU_CHANNEL_OPTIONS = [
+  ['base', 'Base Menu'],
+  ['dine-in', 'Dine In'],
+  ['parcel', 'Parcel'],
+  ['home-delivery', 'Home Delivery'],
+  ['swiggy', 'Swiggy'],
+  ['zomato', 'Zomato'],
+  ['home-website', 'Home Website'],
+]
+
+/** The website and app sell the menu of this channel. */
+const WEBSITE_CHANNEL = 'home-delivery'
 
 function SectionCard({
   icon,
@@ -391,6 +405,11 @@ export default function AddOutlet() {
   const [seatingCapacity, setSeatingCapacity] = useState('')
   const [onlineChannels, setOnlineChannels] = useState<string[]>([])
   const [cuisines, setCuisines] = useState<string[]>([])
+  // null on Edit until loaded, so a failed load never saves over the channels.
+  const [menuChannels, setMenuChannels] = useState<string[] | null>(
+    outletId ? null : ['base', 'dine-in', 'parcel', WEBSITE_CHANNEL],
+  )
+  const [websiteEnabled, setWebsiteEnabled] = useState(false)
 
   const [addressLine1, setAddressLine1] = useState('')
   const [addressLine2, setAddressLine2] = useState('')
@@ -429,7 +448,14 @@ export default function AddOutlet() {
   const [startingNumber, setStartingNumber] = useState('1')
   const [termsConditions, setTermsConditions] = useState('')
 
-  type OutletTab = 'basic' | 'address' | 'timings' | 'payment' | 'tax' | 'invoice'
+  type OutletTab =
+    | 'basic'
+    | 'address'
+    | 'timings'
+    | 'payment'
+    | 'tax'
+    | 'invoice'
+    | 'channels'
   const [activeTab, setActiveTab] = useState<OutletTab>('basic')
 
   const ALL_TABS: { id: OutletTab; label: string; icon: ReactNode }[] = [
@@ -439,8 +465,11 @@ export default function AddOutlet() {
     { id: 'payment', label: 'Payment', icon: <CreditCard size={14} /> },
     { id: 'tax', label: 'Tax & License', icon: <Receipt size={14} /> },
     { id: 'invoice', label: 'Invoice', icon: <FileText size={14} /> },
+    { id: 'channels', label: 'Menu Channels', icon: <LayoutList size={14} /> },
   ]
-  const TABS = ALL_TABS
+  const TABS = ALL_TABS.filter(
+    (tab) => tab.id !== 'channels' || (isSuperAdmin && menuChannels),
+  )
 
   // Payment-type rows as saved, so Edit keeps rows the chips do not show
   // (custom names, disabled rows) and their order.
@@ -475,6 +504,8 @@ export default function AddOutlet() {
         setTimezone(outlet.timezone)
         setSeatingCapacity(outlet.seating_capacity)
         setOnlineChannels(outlet.online_channels)
+        setMenuChannels(outlet.menu_channels ?? null)
+        setWebsiteEnabled(outlet.website_enabled ?? false)
         setCuisines(outlet.cuisines)
         setAddressLine1(outlet.address_line1)
         setAddressLine2(outlet.address_line2)
@@ -513,6 +544,22 @@ export default function AddOutlet() {
         ? prev.filter((item) => item !== type)
         : [...prev, type],
     )
+  }
+
+  function toggleMenuChannel(slug: string) {
+    if (!menuChannels) return
+    const on = !menuChannels.includes(slug)
+    setMenuChannels(
+      on ? [...menuChannels, slug] : menuChannels.filter((item) => item !== slug),
+    )
+    if (!on && slug === WEBSITE_CHANNEL) setWebsiteEnabled(false)
+  }
+
+  function toggleWebsite(on: boolean) {
+    setWebsiteEnabled(on)
+    if (on && menuChannels && !menuChannels.includes(WEBSITE_CHANNEL)) {
+      setMenuChannels([...menuChannels, WEBSITE_CHANNEL])
+    }
   }
 
   function addHoliday() {
@@ -614,9 +661,14 @@ export default function AddOutlet() {
     }
     setError('')
     setSaving(true)
+    const channelFields =
+      isSuperAdmin && menuChannels
+        ? { menu_channels: menuChannels, website_enabled: websiteEnabled }
+        : {}
     try {
       if (outletId) {
         await updateOutletApi(outletId, {
+          ...channelFields,
           name: outletName.trim(),
           open_24x7: open24x7,
           currency,
@@ -667,6 +719,7 @@ export default function AddOutlet() {
         return
       }
       await createOutletApi({
+        ...channelFields,
         name: outletName.trim(),
         alias: outletAlias,
         outlet_type: outletType,
@@ -1161,6 +1214,38 @@ export default function AddOutlet() {
               />
             </div>
           </div>
+        </SectionCard>
+      ) : null}
+      {activeTab === 'channels' && menuChannels ? (
+        <SectionCard icon={<LayoutList size={16} />} title="Menu Channels">
+          <FieldLabel>Channels this outlet sells on</FieldLabel>
+          <div className="flex flex-wrap gap-2 pt-1">
+            {MENU_CHANNEL_OPTIONS.map(([slug, label]) => (
+              <ToggleChip
+                key={slug}
+                label={label}
+                active={menuChannels.includes(slug)}
+                onClick={() => toggleMenuChannel(slug)}
+              />
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted">
+            Switching a channel off keeps its prices.
+          </p>
+          <label className="mt-4 flex cursor-pointer items-start gap-2 text-sm font-medium text-ink">
+            <input
+              type="checkbox"
+              checked={websiteEnabled}
+              onChange={(event) => toggleWebsite(event.target.checked)}
+              className="mt-0.5 size-4 accent-primary"
+            />
+            <span>
+              Show on website and app
+              <span className="block text-xs font-normal text-muted">
+                Customers can order from this outlet. It needs its own menu items.
+              </span>
+            </span>
+          </label>
         </SectionCard>
       ) : null}
       </fieldset>

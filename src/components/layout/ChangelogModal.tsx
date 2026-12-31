@@ -19,7 +19,7 @@ export interface ChangelogEntry {
 export const changelogEntries: ChangelogEntry[] = [
   {
     date: '31 Dec 2026',
-    version: '1.0.27',
+    version: '1.0.28',
     title: 'Choose bill icons, customer name on the KOT',
     items: [
       'Billing and Captain Orders: choose which icons show above the bill (table, persons, customer, notes, held bills) in Outlet Settings > Display',

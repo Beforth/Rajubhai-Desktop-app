@@ -11,8 +11,10 @@ import {
 } from '../../utils/tableStatusStore'
 import {
   messageForStatus,
+  READY_MS,
   sortDisplayTickets,
   toDisplayTicket,
+  withReadyTimes,
   type DisplayTicket,
 } from './customerDisplayData'
 import { subscribeToRail } from '../../services/liveRailClient'
@@ -28,10 +30,18 @@ function formatClock(now: Date) {
 }
 
 function readBoardTickets(): DisplayTicket[] {
-  return sortDisplayTickets(loadAllKotTickets().map(toDisplayTicket))
+  return withReadyTimes(
+    sortDisplayTickets(loadAllKotTickets().map(toDisplayTicket)),
+  )
 }
 
-function Card({ ticket }: { ticket: DisplayTicket }) {
+function secondsLeft(readyAt: number, now: Date) {
+  // `now` ticks once a second, so a fresh stamp can be slightly ahead of it.
+  return Math.ceil(Math.min(READY_MS, readyAt + READY_MS - now.getTime()) / 1000)
+}
+
+function Card({ ticket, now }: { ticket: DisplayTicket; now: Date }) {
+  const left = ticket.readyAt ? secondsLeft(ticket.readyAt, now) : null
   const isReady = ticket.status === 'ready'
 
   return (
@@ -46,6 +56,11 @@ function Card({ ticket }: { ticket: DisplayTicket }) {
       <p className="customer-board-token">{ticket.tokenNo}</p>
       <p className="customer-board-name">{ticket.customerName}</p>
       <p className="customer-board-msg">{messageForStatus(ticket.status)}</p>
+      {left === null ? null : (
+        <p className="mt-auto self-start rounded-md bg-card px-2 py-0.5 text-lg font-bold tabular-nums text-success">
+          {pad(Math.floor(left / 60))}:{pad(left % 60)}
+        </p>
+      )}
     </article>
   )
 }
@@ -122,8 +137,12 @@ export default function CustomerDisplay() {
     })
   }, [encryptedOutletId, token])
 
-  const readyCount = tickets.filter((ticket) => ticket.status === 'ready').length
-  const preparingCount = tickets.length - readyCount
+  // Only hidden here: the ticket itself is unchanged for the kitchen and billing.
+  const shown = tickets.filter(
+    (ticket) => !ticket.readyAt || secondsLeft(ticket.readyAt, now) > 0,
+  )
+  const readyCount = shown.filter((ticket) => ticket.status === 'ready').length
+  const preparingCount = shown.length - readyCount
 
   return (
     <div className="customer-display-shell">
@@ -160,7 +179,7 @@ export default function CustomerDisplay() {
       </header>
 
       <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-5">
-        {tickets.length === 0 ? (
+        {shown.length === 0 ? (
           <div className="flex h-full min-h-[280px] flex-col items-center justify-center px-4 text-center">
             <BrandLogo size={56} />
             <p className="mt-3 text-lg font-semibold text-ink">{brand.shortName}</p>
@@ -170,8 +189,8 @@ export default function CustomerDisplay() {
           </div>
         ) : (
           <div className="customer-board-grid">
-            {tickets.map((ticket) => (
-              <Card key={ticket.id} ticket={ticket} />
+            {shown.map((ticket) => (
+              <Card key={ticket.id} ticket={ticket} now={now} />
             ))}
           </div>
         )}

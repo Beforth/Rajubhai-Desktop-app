@@ -27,7 +27,6 @@ import { matchMenuItemId, type PricedSelection, lineChoices, type LineChoices } 
 import { OtherPaymentModal, type OtherPaymentDetails } from '../../components/captainorders/OtherPaymentModal'
 import { OrderNotesModal } from '../../components/captainorders/OrderNotesModal'
 import { DraftBillsModal } from '../../components/captainorders/DraftBillsModal'
-import { SaveDraftNameModal } from '../../components/captainorders/SaveDraftNameModal'
 import { PartPaymentView } from '../../components/captainorders/PartPaymentView'
 import { SplitBillModal } from '../../components/captainorders/SplitBillModal'
 import {
@@ -76,6 +75,8 @@ import {
 import { recordCoverSize } from '../../utils/coverSizeStore'
 import {
   toDraftBillPayload,
+  toDraftBill,
+  nextHoldToken,
   type DraftBill,
 } from '../../utils/draftBillStore'
 import {
@@ -506,7 +507,7 @@ export default function CaptainOrders() {
   const [draftsOpen, setDraftsOpen] = useState(false)
   const [draftCount, setDraftCount] = useState(0)
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null)
-  const [saveDraftOpen, setSaveDraftOpen] = useState(false)
+  const holdingRef = useRef(false)
 
   useEffect(() => {
     if (!encryptedOutletId) return
@@ -970,7 +971,6 @@ export default function CaptainOrders() {
     setCustomerFormOpen(false)
     setShowCustomerErrors(false)
     setCustomerErrors({})
-    setCustomer(EMPTY_CUSTOMER)
     setOtherPayment(null)
   }
 
@@ -1025,7 +1025,7 @@ export default function CaptainOrders() {
     }
   }
 
-  async function saveCurrentAsDraft(customerName: string) {
+  async function startSaveDraft() {
     if (lines.length === 0) {
       showToast('Add items before putting a bill on hold')
       return
@@ -1034,7 +1034,14 @@ export default function CaptainOrders() {
       showToast('No outlet selected — open Captain Orders from the sidebar')
       return
     }
+    // A second tap while saving would hold the same bill twice.
+    if (holdingRef.current) return
+    holdingRef.current = true
+    // A bill held again keeps its token.
+    const held = (await listDraftBillsApi(encryptedOutletId).catch(() => [])).map(toDraftBill)
+    const tokenNo = held.find((draft) => draft.id === activeDraftId)?.tokenNo ?? nextHoldToken(held)
     const payload = toDraftBillPayload({
+      tokenNo,
       tableId,
       tableNo: selectedTableNo,
       guests,
@@ -1042,10 +1049,7 @@ export default function CaptainOrders() {
       payment,
       lines,
       orderNote,
-      customer: {
-        ...customer,
-        name: customerName,
-      },
+      customer,
     })
     const createDraft = () =>
       saveDraftBillApi(encryptedOutletId, {
@@ -1067,22 +1071,16 @@ export default function CaptainOrders() {
       }
       setActiveDraftId(saved.id)
       await refreshDraftCount()
-      setSaveDraftOpen(false)
       clearBillForNextCustomer()
-      showToast(`Bill put on hold for ${customerName}`)
+      const name = customer.name.trim()
+      showToast(`Bill put on hold${name ? ` for ${name}` : ''} — token ${tokenNo}`)
     } catch (error) {
       showToast(
         error instanceof Error ? error.message : 'Failed to put the bill on hold',
       )
+    } finally {
+      holdingRef.current = false
     }
-  }
-
-  function startSaveDraft() {
-    if (lines.length === 0) {
-      showToast('Add items before putting a bill on hold')
-      return
-    }
-    setSaveDraftOpen(true)
   }
 
   function resumeDraft(draft: DraftBill) {
@@ -1612,6 +1610,7 @@ export default function CaptainOrders() {
       setSettlementAmount(null)
       setPendingCharges(null)
       setResumeOrderId(null)
+      setCustomer(EMPTY_CUSTOMER)
       if (activeDraftId) {
         deleteDraftBillApi(encryptedOutletId, activeDraftId).catch(() => undefined)
         setActiveDraftId(null)
@@ -1710,6 +1709,7 @@ export default function CaptainOrders() {
       setPendingCharges(null)
       setLines([])
       setOrderNote('')
+      setCustomer(EMPTY_CUSTOMER)
       if (activeDraftId) {
         deleteDraftBillApi(encryptedOutletId, activeDraftId).catch(() => undefined)
         setActiveDraftId(null)
@@ -1774,6 +1774,7 @@ export default function CaptainOrders() {
     setSettlementAmount(null)
     setGuests(0)
     setTableId('')
+    setCustomer(EMPTY_CUSTOMER)
     if (activeDraftId) {
       deleteDraftBillApi(encryptedOutletId, activeDraftId).catch(() => undefined)
       setActiveDraftId(null)
@@ -1859,7 +1860,40 @@ export default function CaptainOrders() {
     }
   }
 
+  // A name typed after the KOT went out is copied onto this bill's tickets, so a
+  // reprint carries it. Only a typed name: one left on screen from another bill
+  // must not land on these.
+  const nameTyped = useRef(false)
+  async function saveNameToKots() {
+    const name = customer.name.trim()
+    if (!nameTyped.current || !name || !encryptedOutletId) return
+    nameTyped.current = false
+    const onBill = new Set(tableKotSummary.map((kot) => kot.id))
+    const targets = kotTickets.filter(
+      (t) =>
+        (onBill.has(t.id) || (resumeOrderId !== null && t.orderId === resumeOrderId)) &&
+        !t.id.startsWith('kot-') &&
+        t.customerName !== name,
+    )
+    if (targets.length === 0) return
+    // Shown at once, so an immediate reprint has it.
+    for (const ticket of targets) {
+      setKotTickets(upsertKotTicketFromServer({ ...ticket, customerName: name }))
+    }
+    try {
+      await Promise.all(
+        targets.map((t) =>
+          updateKotApi(encryptedOutletId, t.id, { customer_name: name }),
+        ),
+      )
+    } catch {
+      showToast('The name could not be saved to the KOT')
+    }
+  }
+
   function handleAction(action: string, charges?: BillChargesSnapshot) {
+    // Keyboard shortcuts act without the name box losing focus.
+    void saveNameToKots()
     return withActionLock(() => runAction(action, charges))
   }
 
@@ -1936,6 +1970,8 @@ export default function CaptainOrders() {
       setKotTickets(next)
       setLines([])
       setOrderNote('')
+      // The name belonged to that counter order — the next one starts blank.
+      if (!hasTableSelected && !resumeOrderId && !pinnedKotId) setCustomer(EMPTY_CUSTOMER)
       const destLabel = saved.tableNo ? `${saved.tableNo}` : labelForOrderType(saved.orderType)
       showToast(
         action === 'KOT & Print'
@@ -2407,7 +2443,6 @@ export default function CaptainOrders() {
                 }))}
                 onAddItem={addItem}
                 selectedQtyByItemId={selectedQtyByItemId}
-                showFavoriteHeart={railCategoryId === FAVORITES_ID}
                 showOpenItem={railCategoryId === FAVORITES_ID}
                 onOpenItemClick={() => setOpenItemModalOpen(true)}
               />
@@ -2446,6 +2481,7 @@ export default function CaptainOrders() {
         </div>
 
         <div
+          onBlur={() => void saveNameToKots()}
           className={`min-h-0 w-full shrink-0 flex-col overflow-hidden lg:flex lg:w-[440px] xl:w-[480px] ${
             mobilePane === 'bill' ? 'flex flex-1' : 'hidden'
           }`}
@@ -2512,6 +2548,7 @@ export default function CaptainOrders() {
             actionsBusy={actionBusy}
             onAction={handleAction}
             onCustomerChange={(next) => {
+              if (next.name !== customer.name) nameTyped.current = true
               setCustomer(next)
               if (showCustomerErrors) {
                 setCustomerErrors(customerFieldErrors(next))
@@ -2543,12 +2580,6 @@ export default function CaptainOrders() {
         onDraftsChange={setDraftCount}
       />
 
-      <SaveDraftNameModal
-        open={saveDraftOpen}
-        initialName={customer.name}
-        onClose={() => setSaveDraftOpen(false)}
-        onConfirm={saveCurrentAsDraft}
-      />
     </div>
   )
 }

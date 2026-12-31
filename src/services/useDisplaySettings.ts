@@ -47,6 +47,8 @@ export interface DisplaySettings {
   itemSorting: 'A-Z' | 'Z-A' | 'Category' | 'Custom'
   /** No. of Persons Mandatory for dine-in orders. */
   personsMandatory: boolean
+  /** Billing Quick Tools icons switched off: table, persons, customer, notes, held_bills. */
+  hiddenQuickTools: string[]
 }
 
 /** What a screen assumes until the settings load; the same as the saved defaults. */
@@ -73,6 +75,7 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   tipValues: [],
   itemSorting: 'A-Z',
   personsMandatory: false,
+  hiddenQuickTools: [],
 }
 
 const CACHE_MS = 15_000
@@ -120,6 +123,9 @@ function parse(data: Record<string, unknown>): DisplaySettings {
             ? 'Custom'
             : 'A-Z',
     personsMandatory: flag(data.no_of_persons_mandatory, d.personsMandatory),
+    hiddenQuickTools: Array.isArray(data.hidden_quick_tools)
+      ? data.hidden_quick_tools.map(String)
+      : d.hiddenQuickTools,
     tipValues: String(data.tip_value ?? '')
       .split(',')
       .map((part) => Number(part.trim()))

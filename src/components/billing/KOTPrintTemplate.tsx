@@ -16,26 +16,14 @@ interface KOTPrintTemplateProps {
   onClose: () => void
 }
 
+/** 16/11/26 15:58 */
 function formatDateTime(d: Date): string {
-  return d.toLocaleString('en-IN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  })
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${two(d.getDate())}/${two(d.getMonth() + 1)}/${two(d.getFullYear() % 100)} ${two(d.getHours())}:${two(d.getMinutes())}`
 }
 
-function Divider({ dashed = false }: { dashed?: boolean }) {
-  return (
-    <div
-      style={{
-        borderTop: dashed ? '1px dashed #000' : '1px solid #000',
-        margin: '3px 0',
-      }}
-    />
-  )
+function Divider() {
+  return <div style={{ borderTop: '2px dashed #000', margin: '5px 0' }} />
 }
 
 export function KOTPrintTemplate({
@@ -47,12 +35,12 @@ export function KOTPrintTemplate({
 }: KOTPrintTemplateProps) {
   const orderTypeLabel =
     ticket.orderType === 'dine-in'
-      ? 'Dine-In'
+      ? 'DINE IN'
       : ticket.orderType === 'delivery'
-        ? 'Delivery'
+        ? 'DELIVERY'
         : ticket.orderType === 'pick-up'
-          ? 'Parcel'
-          : 'Other'
+          ? 'PARCEL'
+          : 'OTHER'
 
   // Separate-KOT items (e.g. Chaat) print on their own slip; the rest stay together.
   const sepItems = ticket.items.filter((i) => i.itemId && separateItemIds?.has(i.itemId))
@@ -64,7 +52,7 @@ export function KOTPrintTemplate({
     ...(sepItems.length > 0
       ? [{ key: 'sep', label: separateLabel ?? '', items: sepItems }]
       : []),
-  ].map((s) => ({ ...s, totalQty: s.items.reduce((sum, i) => sum + i.qty, 0) }))
+  ]
 
   // Each slip is its own print job (own cut): print slip 0, then on afterprint slip 1, ...
   // (browsers only paginate the first page of the absolutely-positioned ticket).
@@ -191,97 +179,72 @@ export function KOTPrintTemplate({
         data-hidden={printing && idx !== activeIdx ? 'true' : 'false'}
         style={ticketStyle}
       >
-        <div style={{ textAlign: 'center', marginBottom: 1 }}>
+        <div style={{ textAlign: 'center' }}>
           <div style={kotLabelStyle}>KITCHEN ORDER TICKET</div>
           {slip.label ? (
-            <div style={{ ...kotLabelStyle, fontSize: fs(18), marginTop: 0 }}>{slip.label}</div>
+            <div style={{ ...kotLabelStyle, fontSize: fs(18) }}>{slip.label}</div>
+          ) : null}
+          <div>{formatDateTime(new Date(ticket.createdAt))}</div>
+          <div>KOT - {ticket.kotNo}</div>
+          <div style={boldStyle}>{orderTypeLabel}</div>
+          {ticket.orderType === 'dine-in' && ticket.tableId && ticket.tableId !== 'no-table' ? (
+            <div style={boldStyle}>Table {ticket.tableNo}</div>
           ) : null}
         </div>
 
         <Divider />
 
         {ticket.customerName?.trim() ? (
-          <div style={rowStyle}>
-            <span>Customer:</span>
-            <span style={boldStyle}>{ticket.customerName.trim()}</span>
-          </div>
+          <>
+            <div>Name : {ticket.customerName.trim()}</div>
+            <Divider />
+          </>
         ) : null}
-        <div style={rowStyle}>
-          <span>KOT No:</span>
-          <span style={boldStyle}>{ticket.kotNo}</span>
-        </div>
-        <div style={rowStyle}>
-          <span>Order Type:</span>
-          <span style={boldStyle}>{orderTypeLabel}</span>
-        </div>
-        {ticket.orderType === 'dine-in' &&
-          ticket.tableId &&
-          ticket.tableId !== 'no-table' && (
-            <div style={rowStyle}>
-              <span>Table:</span>
-              <span style={boldStyle}>{ticket.tableNo}</span>
-            </div>
-          )}
-        {ticket.persons > 0 && (
-          <div style={rowStyle}>
-            <span>Covers:</span>
-            <span>{ticket.persons}</span>
-          </div>
-        )}
-        <div style={rowStyle}>
-          <span>Date/Time:</span>
-          <span>{formatDateTime(new Date(ticket.createdAt))}</span>
-        </div>
-
-        <Divider dashed />
 
         <table style={itemTableStyle}>
+          <colgroup>
+            <col style={{ width: '56%' }} />
+            <col style={{ width: '27%' }} />
+            <col style={{ width: '17%' }} />
+          </colgroup>
           <thead>
             <tr>
-              <th style={{ ...thStyle, textAlign: 'left' }}>Item</th>
-              <th style={{ ...thStyle, textAlign: 'center' }}>Qty</th>
+              <th style={thStyle}>Item</th>
+              <th style={thStyle}>
+                Special
+                <br />
+                Note
+              </th>
+              <th style={{ ...thStyle, textAlign: 'center' }}>Qty.</th>
             </tr>
           </thead>
           <tbody>
-            {slip.items.map((item) => (
-              <React.Fragment key={item.id}>
-                <tr>
-                  <td style={itemNameStyle}>{splitAddons(item.name, item.addons).title}</td>
-                  <td style={qtyStyle}>{item.qty}</td>
+            {slip.items.map((item) => {
+              const { title, addons } = splitAddons(item.name, item.addons)
+              return (
+                <tr key={item.id}>
+                  <td style={{ ...cellStyle, ...boldStyle }}>
+                    {title}
+                    {addons.map((addon, index) => (
+                      <div key={index} style={addonStyle}>
+                        + {addon.name}
+                      </div>
+                    ))}
+                  </td>
+                  <td style={cellStyle}>{item.note || '--'}</td>
+                  <td style={{ ...cellStyle, textAlign: 'center' }}>{item.qty}</td>
                 </tr>
-                {splitAddons(item.name, item.addons).addons.map((addon, index) => (
-                  <tr key={`addon-${index}`}>
-                    <td colSpan={2} style={addonStyle}>
-                      + {addon.name}
-                    </td>
-                  </tr>
-                ))}
-                {item.note ? (
-                  <tr>
-                    <td colSpan={2} style={noteStyle}>
-                      * {item.note}
-                    </td>
-                  </tr>
-                ) : null}
-              </React.Fragment>
-            ))}
+              )
+            })}
           </tbody>
         </table>
 
-        <Divider dashed />
-
         {ticket.note ? (
-          <div style={{ marginBottom: 3 }}>
-            <div style={boldStyle}>Remarks:</div>
-            <div>{ticket.note}</div>
-          </div>
+          <>
+            <Divider />
+            <div>Remarks: {ticket.note}</div>
+          </>
         ) : null}
-
-        <Divider />
-
-        <div style={{ textAlign: 'center', fontSize: fs(15) }}>
-          Total Items: {slip.totalQty}
-        </div>
       </div>
       ))}
       </div>
@@ -342,6 +305,7 @@ const ticketStyle: React.CSSProperties = {
   background: '#fff',
   color: '#000',
   padding: '6px 6px 4px 6px',
+  fontFamily: 'Verdana, Geneva, Tahoma, sans-serif',
   fontSize: fs(15),
   lineHeight: 1.35,
   boxShadow: '0 0 4px rgba(0,0,0,0.3)',
@@ -354,52 +318,29 @@ const kotLabelStyle: React.CSSProperties = {
   marginTop: 2,
 }
 
-const rowStyle: React.CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  fontSize: fs(15),
-}
-
 const boldStyle: React.CSSProperties = {
   fontWeight: 'bold',
 }
 
 const itemTableStyle: React.CSSProperties = {
   width: '100%',
+  tableLayout: 'fixed',
   borderCollapse: 'collapse',
 }
 
 const thStyle: React.CSSProperties = {
-  fontSize: fs(15),
-  borderBottom: '1px solid #000',
-  paddingBottom: 1,
+  fontWeight: 'normal',
+  textAlign: 'left',
+  paddingBottom: 4,
 }
 
-const itemNameStyle: React.CSSProperties = {
-  fontSize: fs(15),
-  fontWeight: 'bold',
-  padding: '1px 0 0 0',
+const cellStyle: React.CSSProperties = {
+  padding: '2px 4px 0 0',
   verticalAlign: 'top',
-}
-
-const qtyStyle: React.CSSProperties = {
-  fontSize: fs(15),
-  fontWeight: 'bold',
-  textAlign: 'center',
-  padding: '1px 0 0 0',
-  verticalAlign: 'top',
-  width: 40,
-}
-
-const noteStyle: React.CSSProperties = {
-  fontSize: fs(13.5),
-  fontStyle: 'italic',
-  paddingLeft: 4,
-  paddingBottom: 0,
+  overflowWrap: 'break-word',
 }
 
 const addonStyle: React.CSSProperties = {
   fontSize: fs(14),
-  paddingLeft: 10,
-  paddingBottom: 0,
+  fontWeight: 'normal',
 }

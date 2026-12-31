@@ -21,7 +21,7 @@ import {
   Plus,
   Radio,
   ReceiptText,
-  RefreshCw,
+  Sparkles,
   ScrollText,
   Search,
   Settings,
@@ -47,6 +47,7 @@ import {
 } from '../../state/OnlineOrdersContext'
 import { useNotifications } from '../../state/NotificationsContext'
 import { HoldDrawer } from './HoldDrawer'
+import { HELD_BILLS_EVENT, listDraftBillsApi } from '../../services/orderService'
 import { RecentOrdersDrawer } from './RecentOrdersDrawer'
 import { StoreStatusDrawer } from './StoreStatusDrawer'
 import { brand } from '../../theme/brand'
@@ -83,7 +84,7 @@ export function BillingHeader({
 }: BillingHeaderProps) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const { logout, user, canAccess, outletId } = useAuth()
+  const { logout, user, canAccess, outletId, encryptedOutletId } = useAuth()
   // Saves the print logo on this computer while online, for bills printed offline.
   usePrintLogoUrl()
   const { billingDrawerOpen, setBillingDrawerOpen } = useChrome()
@@ -102,6 +103,13 @@ export function BillingHeader({
   const [storeInfoOpen, setStoreInfoOpen] = useState(false)
   const [recentOpen, setRecentOpen] = useState(false)
   const [holdOpen, setHoldOpen] = useState(false)
+  const [heldCount, setHeldCount] = useState(0)
+  useEffect(() => {
+    const update = (event: Event) => setHeldCount((event as CustomEvent<number>).detail)
+    window.addEventListener(HELD_BILLS_EVENT, update)
+    if (encryptedOutletId) listDraftBillsApi(encryptedOutletId).catch(() => undefined)
+    return () => window.removeEventListener(HELD_BILLS_EVENT, update)
+  }, [encryptedOutletId])
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const { unreadCount } = useNotifications()
   const { pending: pendingOnlineOrders } = useOnlineOrders()
@@ -248,7 +256,14 @@ export function BillingHeader({
                 : []),
               { icon: ReceiptText, label: 'Recent', onClick: () => setRecentOpen(true) },
               ...(canAccess('/billing')
-                ? [{ icon: HoldIcon, label: 'Hold', onClick: () => setHoldOpen(true) }]
+                ? [
+                    {
+                      icon: HoldIcon,
+                      label: heldCount > 0 ? `Hold (${heldCount})` : 'Hold',
+                      count: heldCount,
+                      onClick: () => setHoldOpen(true),
+                    },
+                  ]
                 : []),
               // Navigating icons are gated exactly like UniversalSearchBar gates
               // its results: `/customer-display` is unmapped (admin-only) and
@@ -627,8 +642,8 @@ export function BillingHeader({
                     }}
                     className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-page"
                   >
-                    <RefreshCw size={18} className="text-muted" />
-                    Check Updates
+                    <Sparkles size={18} className="text-muted" />
+                    What&apos;s New
                   </button>
                 </li>
 

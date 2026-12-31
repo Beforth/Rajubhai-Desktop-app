@@ -1,5 +1,4 @@
 import { useMemo } from 'react'
-import { Heart } from 'lucide-react'
 import type { MenuItemRow } from '../../utils/menuAdapter'
 import { getDietType } from '../../utils/dietType'
 import {
@@ -21,8 +20,6 @@ interface ItemGridProps {
   onAddItem: (item: MenuItemRow) => void
   /** Qty already in cart keyed by menu item id. */
   selectedQtyByItemId?: Record<string, number>
-  /** Show pink heart on cards (Favorite Items section). */
-  showFavoriteHeart?: boolean
   /** Show Open Item tile at the end (Favorite Items section). */
   showOpenItem?: boolean
   onOpenItemClick?: () => void
@@ -74,7 +71,6 @@ export function ItemGrid({
   categoryOptions,
   onAddItem,
   selectedQtyByItemId = {},
-  showFavoriteHeart = false,
   showOpenItem = false,
   onOpenItemClick,
 }: ItemGridProps) {
@@ -178,15 +174,6 @@ export function ItemGrid({
                       </span>
                       <span className="flex shrink-0 flex-col items-center justify-center gap-1">
                         <DietMark type={diet} />
-                        {showFavoriteHeart ? (
-                          <span aria-hidden className="text-primary">
-                            <Heart
-                              size={14}
-                              className="fill-primary text-primary"
-                              strokeWidth={1.5}
-                            />
-                          </span>
-                        ) : null}
                         {selected ? (
                           <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-white">
                             {selectedQty}
@@ -209,13 +196,6 @@ export function ItemGrid({
                   <span className="relative flex min-w-0 flex-1 items-center gap-2">
                     <span className="min-w-0 flex-1 text-sm font-semibold text-ink">
                       Open Item
-                    </span>
-                    <span aria-hidden className="shrink-0 text-primary">
-                      <Heart
-                        size={14}
-                        className="fill-primary text-primary"
-                        strokeWidth={1.5}
-                      />
                     </span>
                   </span>
                 </button>

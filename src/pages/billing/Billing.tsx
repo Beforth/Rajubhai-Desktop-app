@@ -33,7 +33,6 @@ import {
 } from '../../components/billing/OtherPaymentModal'
 import { OrderNotesModal } from '../../components/billing/OrderNotesModal'
 import { DraftBillsModal } from '../../components/billing/DraftBillsModal'
-import { SaveDraftNameModal } from '../../components/billing/SaveDraftNameModal'
 import { PartPaymentView } from '../../components/billing/PartPaymentView'
 import { SplitBillModal } from '../../components/billing/SplitBillModal'
 import { KOTPrintTemplate } from '../../components/billing/KOTPrintTemplate'
@@ -72,6 +71,7 @@ import {
   markKotReadyApi,
   reprintOrderApi,
   saveDraftBillApi,
+  HELD_BILLS_EVENT,
   settleOrderApi,
   cancelOrderApi,
   splitOrderApi,
@@ -97,6 +97,7 @@ import { randomDisplayToken } from '../customer-screen/customerDisplayData'
 import {
   toDraftBill,
   toDraftBillPayload,
+  nextHoldToken,
   type DraftBill,
 } from '../../utils/draftBillStore'
 import {
@@ -138,7 +139,6 @@ import { useFavoriteItems } from '../../state/useFavoriteItems'
 import { useMenuReference } from '../../state/MenuReferenceContext'
 import { useDisplaySettings } from '../../services/useDisplaySettings'
 import { useMenuOnRight } from '../../state/useMenuOnRight'
-import { updateItemApi } from '../../services/menuService'
 
 const FAVORITES_ID = 'favorites'
 const ALL_CATEGORIES_ID = 'all-categories'
@@ -277,7 +277,6 @@ export default function Billing() {
     categoriesStatus: menuCategoriesStatus,
     categoriesError: menuCategoriesError,
     reload: reloadMenu,
-    setItemFavorite,
   } = useBillingMenu()
   // Items in a category named "Chaat" print on their own KOT slip.
   const chaatItemIds = useMemo(() => {
@@ -650,8 +649,13 @@ export default function Billing() {
     useState<BillChargesSnapshot | null>(null)
   const [draftsOpen, setDraftsOpen] = useState(false)
   const [draftCount, setDraftCount] = useState(0)
+  useEffect(() => {
+    const update = (event: Event) => setDraftCount((event as CustomEvent<number>).detail)
+    window.addEventListener(HELD_BILLS_EVENT, update)
+    return () => window.removeEventListener(HELD_BILLS_EVENT, update)
+  }, [])
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null)
-  const [saveDraftOpen, setSaveDraftOpen] = useState(false)
+  const holdingRef = useRef(false)
   const [printTicket, setPrintTicket] = useState<KotTicket | null>(null)
   const [autoPrintKot, setAutoPrintKot] = useState(false)
   /** When Save & Print sends a KOT, print the kitchen ticket first then this bill. */
@@ -1073,52 +1077,7 @@ export default function Billing() {
   // Display settings: menu on the right of the bill (Touch Screen layout only).
   const menuOnRight = useMenuOnRight()
   // Manual favorites first, then best sellers fill the outlet's favorite slots.
-  const {
-    favoriteIds,
-    slots: favoriteSlots,
-    pinnedCount: pinnedFavoriteCount,
-  } = useFavoriteItems(menuItems)
-
-  /**
-   * Heart on a menu card. Red = the item is in Favorite Items, marked by hand
-   * or put there by its sales. Clicking a red heart removes it (and stops
-   * best sellers re-adding it); clicking a grey one adds it by hand.
-   */
-  async function toggleFavorite(item: MenuItemRow) {
-    if (!encryptedOutletId) return
-    const next = !favoriteIds.has(item.id)
-    if (next && pinnedFavoriteCount >= favoriteSlots) {
-      showToast(
-        `Favorite Items is full (${favoriteSlots}). Remove one, or raise "Favorite items shown" in Display settings.`,
-      )
-      return
-    }
-    const previous = {
-      favorite: Boolean(item.isFavorite),
-      excluded: Boolean(item.excludeFromAutoFavorites),
-    }
-    // Adding clears any earlier removal; removing also bars the auto picks.
-    const flags = { favorite: next, excluded: !next }
-    setItemFavorite(item.id, flags)
-    try {
-      await updateItemApi(encryptedOutletId, item.id, {
-        flags: {
-          set_as_favorite: flags.favorite,
-          exclude_from_auto_favorites: flags.excluded,
-        },
-      })
-      showToast(
-        next
-          ? `${item.name} added to Favorite Items`
-          : `${item.name} removed from Favorite Items`,
-      )
-    } catch (error) {
-      setItemFavorite(item.id, previous)
-      showToast(
-        error instanceof Error ? error.message : 'Could not update the favorite',
-      )
-    }
-  }
+  const { favoriteIds } = useFavoriteItems(menuItems)
 
   const filteredItems = useMemo(() => {
     // A typed short code looks across the whole menu, not just the open category.
@@ -1398,7 +1357,6 @@ export default function Billing() {
     setCustomerFormOpen(false)
     setShowCustomerErrors(false)
     setCustomerErrors({})
-    setCustomer(EMPTY_CUSTOMER)
     setOtherPayment(null)
     setCardOption('')
   }
@@ -1467,7 +1425,7 @@ export default function Billing() {
     }
   }
 
-  async function saveCurrentAsDraft(customerName: string) {
+  async function startSaveDraft() {
     if (lines.length === 0) {
       showToast('Add items before putting a bill on hold')
       return
@@ -1476,7 +1434,14 @@ export default function Billing() {
       showToast('No outlet selected — open Billing from the sidebar')
       return
     }
+    // A second tap while saving would hold the same bill twice.
+    if (holdingRef.current) return
+    holdingRef.current = true
+    // A bill held again keeps its token.
+    const held = (await listDraftBillsApi(encryptedOutletId).catch(() => [])).map(toDraftBill)
+    const tokenNo = held.find((draft) => draft.id === activeDraftId)?.tokenNo ?? nextHoldToken(held)
     const payload = toDraftBillPayload({
+      tokenNo,
       tableId,
       tableNo: selectedTableNo,
       guests,
@@ -1484,10 +1449,7 @@ export default function Billing() {
       payment,
       lines,
       orderNote,
-      customer: {
-        ...customer,
-        name: customerName,
-      },
+      customer,
     })
     const createDraft = () =>
       saveDraftBillApi(encryptedOutletId, {
@@ -1510,22 +1472,16 @@ export default function Billing() {
       }
       setActiveDraftId(saved.id)
       await refreshDraftCount()
-      setSaveDraftOpen(false)
       clearBillForNextCustomer()
-      showToast(`Bill put on hold for ${customerName}`)
+      const name = customer.name.trim()
+      showToast(`Bill put on hold${name ? ` for ${name}` : ''} — token ${tokenNo}`)
     } catch (error) {
       showToast(
         error instanceof Error ? error.message : 'Failed to put the bill on hold',
       )
+    } finally {
+      holdingRef.current = false
     }
-  }
-
-  function startSaveDraft() {
-    if (lines.length === 0) {
-      showToast('Add items before putting a bill on hold')
-      return
-    }
-    setSaveDraftOpen(true)
   }
 
   function resumeDraft(draft: DraftBill) {
@@ -2098,6 +2054,7 @@ export default function Billing() {
       // Paid and closed — nothing left to resume, so the cart starts over.
       setLines([])
       setOrderNote('')
+      setCustomer(EMPTY_CUSTOMER)
     } else if (printedOrderId) {
       setResumeOrderId(printedOrderId)
     }
@@ -2307,6 +2264,7 @@ export default function Billing() {
       setSettlementAmount(null)
       setPendingCharges(null)
       setResumeOrderId(null)
+      setCustomer(EMPTY_CUSTOMER)
       if (activeDraftId) {
         deleteDraftBillApi(encryptedOutletId, activeDraftId).catch(() => undefined)
         setActiveDraftId(null)
@@ -2432,6 +2390,7 @@ export default function Billing() {
       setPendingCharges(null)
       setLines([])
       setOrderNote('')
+      setCustomer(EMPTY_CUSTOMER)
       if (activeDraftId) {
         deleteDraftBillApi(encryptedOutletId, activeDraftId).catch(() => undefined)
         setActiveDraftId(null)
@@ -2498,6 +2457,7 @@ export default function Billing() {
     setSettlementAmount(null)
     setGuests(0)
     setTableId('')
+    setCustomer(EMPTY_CUSTOMER)
     if (activeDraftId) {
       deleteDraftBillApi(encryptedOutletId, activeDraftId).catch(() => undefined)
       setActiveDraftId(null)
@@ -2590,9 +2550,42 @@ export default function Billing() {
     setActionBusy(false)
   }
 
+  // A name typed after the KOT went out is copied onto this bill's tickets, so a
+  // reprint carries it. Only a typed name: one left on screen from another bill
+  // must not land on these.
+  const nameTyped = useRef(false)
+  async function saveNameToKots() {
+    const name = customer.name.trim()
+    if (!nameTyped.current || !name || !encryptedOutletId) return
+    nameTyped.current = false
+    const onBill = new Set(tableKotSummary.map((kot) => kot.id))
+    const targets = kotTickets.filter(
+      (t) =>
+        (onBill.has(t.id) || (resumeOrderId !== null && t.orderId === resumeOrderId)) &&
+        !t.id.startsWith('kot-') &&
+        t.customerName !== name,
+    )
+    if (targets.length === 0) return
+    // Shown at once, so an immediate reprint has it.
+    for (const ticket of targets) {
+      setKotTickets(upsertKotTicketFromServer({ ...ticket, customerName: name }))
+    }
+    try {
+      await Promise.all(
+        targets.map((t) =>
+          updateKotApi(encryptedOutletId, t.id, { customer_name: name }),
+        ),
+      )
+    } catch {
+      showToast('The name could not be saved to the KOT')
+    }
+  }
+
   async function handleAction(action: string, charges?: BillChargesSnapshot) {
     if (!lockActions()) return
     keepActionLock.current = false
+    // Keyboard shortcuts act without the name box losing focus.
+    void saveNameToKots()
     try {
       await runAction(action, charges)
     } finally {
@@ -3372,9 +3365,6 @@ export default function Billing() {
               showSearch={!display.touchLayout || display.displaySearch}
               autoAdd={display.autoAddItems}
               selectedQtyByItemId={selectedQtyByItemId}
-              showFavoriteHeart={railCategoryId === FAVORITES_ID}
-              onToggleFavorite={toggleFavorite}
-              favoriteIds={favoriteIds}
               showOpenItem={
                 railCategoryId === FAVORITES_ID ||
                 shortCode.trim() === '00' ||
@@ -3386,104 +3376,107 @@ export default function Billing() {
         )}
       </div>
 
-      <BillPanel
-        onCancelOrder={
-          resumeOrderId
-            ? () => setCancelBillOpen(true)
-            : pinnedKot
-              ? () => setCancelKotOpen(true)
-              : undefined
-        }
-        lines={lines}
-        menuOnRight={menuOnRight}
-          tableKots={tableKotSummary}
-          focusKotNo={focusKotNo}
-          hideSentKotRows={!hasTableSelected}
-          taxSource={taxSource}
-          taxSettings={calcTaxSettings}
-          orderType={orderType}
-          payment={payment}
-          tableId={tableId}
-          tables={billingTableRows}
-          guests={guests}
-          complimentary={complimentary}
-          itsPaid={itsPaid}
-          advancePaid={advanceBooking?.advance ?? 0}
-          advanceNo={advanceBooking?.advNo}
-          loyalty={loyalty}
-          feedbackSms={feedbackSms}
-          customer={customer}
-          customerFormOpen={customerFormOpen}
-          customerErrors={showCustomerErrors ? customerErrors : undefined}
-          onOrderTypeChange={setOrderType}
-          subOrderTypes={subOrderTypesFor(orderTypeForApi(orderType)).map((row) => row.name)}
-          subOrderType={subOrderTypeFor(orderTypeForApi(orderType)) ?? ''}
-          onSubOrderTypeChange={setSubOrderType}
-          onPaymentChange={handlePaymentChange}
-          otherPaymentType={otherPayment?.type}
-          cardOption={cardOption}
-          onCardOptionChange={setCardOption}
-          otherPaymentNote={otherPayment?.note}
-          onOtherPaymentTypeChange={(type: OtherPaymentType, note?: string) =>
-            setOtherPayment({ type, note: note ?? otherPayment?.note ?? '' })
+      <div className="contents" onBlur={() => void saveNameToKots()}>
+        <BillPanel
+          onCancelOrder={
+            resumeOrderId
+              ? () => setCancelBillOpen(true)
+              : pinnedKot
+                ? () => setCancelKotOpen(true)
+                : undefined
           }
-          onTableIdChange={(id) => {
-            setTableId(id)
-            setPinnedKotId(null)
-            setFocusKotNo(null)
-            // Picking a real table abandons the walk-in KOT session; simply
-            // re-picking "No table" keeps it so its tickets stay on the bill.
-            if (id) clearWalkInKotSession()
-          }}
-          onGuestsChange={setGuests}
-          onComplimentaryChange={setComplimentary}
-          onItsPaidChange={setItsPaid}
-          onLoyaltyChange={setLoyalty}
-          onFeedbackSmsChange={setFeedbackSms}
-          onQtyChange={changeQty}
-          onRemoveLine={(id) =>
-            setLines((prev) => prev.filter((line) => line.id !== id))
-          }
-          onLineNoteChange={changeLineNote}
-          onRemoveKotItem={({ ticketId, itemId, reason }) => {
-            setKotTickets((prev) => {
-              const next = prev
-                .map((ticket) => {
-                  if (ticket.id !== ticketId) return ticket
-                  const items = ticket.items.filter((item) => item.id !== itemId)
-                  return { ...ticket, items }
-                })
-                .filter((ticket) => ticket.items.length > 0)
-              replaceKotTickets(next)
-              return next
-            })
-            showToast(`Item removed · ${reason}`)
-          }}
-          onClearItems={() => {
-            if (lines.length === 0) return
-            setLines([])
-            showToast('All items removed')
-          }}
-          onSettleSave={settleSaveOnce}
-          actionsBusy={actionBusy}
-          onAction={handleAction}
-          onCustomerChange={(next) => {
-            setCustomer(next)
-            if (showCustomerErrors) {
-              setCustomerErrors(customerFieldErrors(next))
+          lines={lines}
+          menuOnRight={menuOnRight}
+            tableKots={tableKotSummary}
+            focusKotNo={focusKotNo}
+            hideSentKotRows={!hasTableSelected}
+            taxSource={taxSource}
+            taxSettings={calcTaxSettings}
+            orderType={orderType}
+            payment={payment}
+            tableId={tableId}
+            tables={billingTableRows}
+            guests={guests}
+            complimentary={complimentary}
+            itsPaid={itsPaid}
+            advancePaid={advanceBooking?.advance ?? 0}
+            advanceNo={advanceBooking?.advNo}
+            loyalty={loyalty}
+            feedbackSms={feedbackSms}
+            customer={customer}
+            customerFormOpen={customerFormOpen}
+            customerErrors={showCustomerErrors ? customerErrors : undefined}
+            onOrderTypeChange={setOrderType}
+            subOrderTypes={subOrderTypesFor(orderTypeForApi(orderType)).map((row) => row.name)}
+            subOrderType={subOrderTypeFor(orderTypeForApi(orderType)) ?? ''}
+            onSubOrderTypeChange={setSubOrderType}
+            onPaymentChange={handlePaymentChange}
+            otherPaymentType={otherPayment?.type}
+            cardOption={cardOption}
+            onCardOptionChange={setCardOption}
+            otherPaymentNote={otherPayment?.note}
+            onOtherPaymentTypeChange={(type: OtherPaymentType, note?: string) =>
+              setOtherPayment({ type, note: note ?? otherPayment?.note ?? '' })
             }
-          }}
-          onCustomerFormOpenChange={setCustomerFormOpen}
-          onNotesClick={() => setNotesOpen(true)}
-          hasOrderNote={Boolean(orderNote.trim())}
-          onOpenDrafts={() => {
-            refreshDraftCount()
-            setDraftsOpen(true)
-          }}
-          // A held bill that is open in the cart has been taken off hold, so it
-          // is not counted until it is put back on hold.
-          draftCount={Math.max(0, draftCount - (activeDraftId ? 1 : 0))}
-        />
+            onTableIdChange={(id) => {
+              setTableId(id)
+              setPinnedKotId(null)
+              setFocusKotNo(null)
+              // Picking a real table abandons the walk-in KOT session; simply
+              // re-picking "No table" keeps it so its tickets stay on the bill.
+              if (id) clearWalkInKotSession()
+            }}
+            onGuestsChange={setGuests}
+            onComplimentaryChange={setComplimentary}
+            onItsPaidChange={setItsPaid}
+            onLoyaltyChange={setLoyalty}
+            onFeedbackSmsChange={setFeedbackSms}
+            onQtyChange={changeQty}
+            onRemoveLine={(id) =>
+              setLines((prev) => prev.filter((line) => line.id !== id))
+            }
+            onLineNoteChange={changeLineNote}
+            onRemoveKotItem={({ ticketId, itemId, reason }) => {
+              setKotTickets((prev) => {
+                const next = prev
+                  .map((ticket) => {
+                    if (ticket.id !== ticketId) return ticket
+                    const items = ticket.items.filter((item) => item.id !== itemId)
+                    return { ...ticket, items }
+                  })
+                  .filter((ticket) => ticket.items.length > 0)
+                replaceKotTickets(next)
+                return next
+              })
+              showToast(`Item removed · ${reason}`)
+            }}
+            onClearItems={() => {
+              if (lines.length === 0) return
+              setLines([])
+              showToast('All items removed')
+            }}
+            onSettleSave={settleSaveOnce}
+            actionsBusy={actionBusy}
+            onAction={handleAction}
+            onCustomerChange={(next) => {
+              if (next.name !== customer.name) nameTyped.current = true
+              setCustomer(next)
+              if (showCustomerErrors) {
+                setCustomerErrors(customerFieldErrors(next))
+              }
+            }}
+            onCustomerFormOpenChange={setCustomerFormOpen}
+            onNotesClick={() => setNotesOpen(true)}
+            hasOrderNote={Boolean(orderNote.trim())}
+            onOpenDrafts={() => {
+              refreshDraftCount()
+              setDraftsOpen(true)
+            }}
+            // A held bill that is open in the cart has been taken off hold, so it
+            // is not counted until it is put back on hold.
+            draftCount={Math.max(0, draftCount - (activeDraftId ? 1 : 0))}
+          />
+      </div>
       </div>
       )}
 
@@ -3496,13 +3489,6 @@ export default function Billing() {
         }}
         onResume={resumeDraft}
         onDraftsChange={setDraftCount}
-      />
-
-      <SaveDraftNameModal
-        open={saveDraftOpen}
-        initialName={customer.name}
-        onClose={() => setSaveDraftOpen(false)}
-        onConfirm={saveCurrentAsDraft}
       />
 
       {splitPrintQueue.length > 0 ? (

@@ -14,7 +14,6 @@ export const TOAST_KINDS = [
   { id: 'opened', label: 'Order / KOT opened in billing', example: 'Opened KOT 12 · Table 4', pattern: /^Opened (KOT|order|advance order) / },
   { id: 'held', label: 'Bill held / resumed', example: 'Bill put on hold for Raj', pattern: /^(Bill put on hold|Held bill resumed)/ },
   { id: 'removed', label: 'Item, customer, KOT or order removed', example: 'All items removed', pattern: /^(Item removed|All items removed|Customer removed from bill|KOT cancelled|KOT dismissed|Order cancelled$)/ },
-  { id: 'favorite', label: 'Favorite item changed', example: 'Vada Pav added to Favorite Items', pattern: /(added to|removed from) Favorite Items$/ },
   { id: 'online', label: 'Online order answered', example: 'Order accepted - kitchen ticket sent', pattern: /^(Order accepted|Order rejected|Marked food ready|Marked as Food Is Ready)/ },
   { id: 'other', label: 'Order notes saved, advance order booked', example: 'Order notes saved', pattern: /^(Order notes (saved|cleared)|Advance order \S+ booked)$/ },
 ]

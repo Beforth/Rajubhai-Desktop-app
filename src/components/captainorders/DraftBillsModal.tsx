@@ -9,6 +9,7 @@ import {
 import {
   draftAmount,
   draftItemCount,
+  draftMatches,
   toDraftBill,
   type DraftBill,
 } from '../../utils/draftBillStore'
@@ -114,23 +115,10 @@ export function DraftBillsModal({
     await handleDelete(draft.id)
   }
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return drafts
-    return drafts.filter((draft) => {
-      const title = draftTitle(draft).toLowerCase()
-      const items = draft.lines.map((line) => line.name).join(' ').toLowerCase()
-      const table = draft.tableNo.toLowerCase()
-      const phone = draft.customer.mobile?.toLowerCase() ?? ''
-      return (
-        title.includes(q) ||
-        items.includes(q) ||
-        table.includes(q) ||
-        phone.includes(q) ||
-        draft.orderType.toLowerCase().includes(q)
-      )
-    })
-  }, [drafts, search])
+  const filtered = useMemo(
+    () => drafts.filter((draft) => draftMatches(draft, search)),
+    [drafts, search],
+  )
 
   if (!open) return null
 
@@ -162,7 +150,7 @@ export function DraftBillsModal({
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search order / name"
+              placeholder="Search token / name"
               className="h-9 w-full rounded-lg border border-line bg-card pl-8 pr-3 text-sm text-ink outline-none placeholder:text-muted focus:border-primary"
             />
           </div>
@@ -200,6 +188,11 @@ export function DraftBillsModal({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-ink">
+                        {draft.tokenNo ? (
+                          <span className="mr-2 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-bold tabular-nums text-primary">
+                            Token {draft.tokenNo}
+                          </span>
+                        ) : null}
                         {draftTitle(draft)}
                         <span className="ml-2 text-xs font-normal text-muted">
                           {draft.orderType}

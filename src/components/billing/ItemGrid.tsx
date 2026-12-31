@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Heart, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import type { MenuItemRow } from '../../utils/menuAdapter'
 import { getDietType } from '../../utils/dietType'
 import {
@@ -21,19 +21,6 @@ interface ItemGridProps {
   onAddItem: (item: MenuItemRow) => void
   /** Qty already in cart keyed by menu item id. */
   selectedQtyByItemId?: Record<string, number>
-  /** Show pink heart on cards (Favorite Items section). */
-  showFavoriteHeart?: boolean
-  /**
-   * When given, every card carries a heart button; clicking it adds the item
-   * to Favorite Items, or removes it when it is already there.
-   */
-  onToggleFavorite?: (item: MenuItemRow) => void
-  /**
-   * Every id currently in Favorite Items, marked by hand or an automatic best
-   * seller: those hearts are solid red, all others a grey outline. Without
-   * it, only items marked by hand count.
-   */
-  favoriteIds?: Set<string>
   /** Show Open Item tile at the end (Favorite Items section). */
   showOpenItem?: boolean
   onOpenItemClick?: () => void
@@ -81,9 +68,6 @@ export function ItemGrid({
   categoryOptions,
   onAddItem,
   selectedQtyByItemId = {},
-  showFavoriteHeart = false,
-  onToggleFavorite,
-  favoriteIds,
   showOpenItem = false,
   onOpenItemClick,
   showPrice = true,
@@ -201,11 +185,6 @@ export function ItemGrid({
               const selectedQty = selectedQtyByItemId[item.id] ?? 0
               const selected = selectedQty > 0
               const picked = !autoAdd && pickedId === item.id
-              // solid red = in Favorite Items (by hand or best seller);
-              // grey outline = not a favorite.
-              const inFavorites = favoriteIds
-                ? favoriteIds.has(item.id)
-                : Boolean(item.isFavorite)
               return (
                 <li key={item.id} className="group relative flex">
                   <button
@@ -246,7 +225,7 @@ export function ItemGrid({
                         <DietMark type={diet} />
                       </span>
                     </span>
-                    <span className="relative flex items-center gap-1.5 pr-7">
+                    <span className="relative flex items-center gap-1.5">
                       {showPrice ? (
                         <span className="rounded-md bg-accent/10 px-1.5 py-0.5 text-xs font-bold tabular-nums text-accent">
                           ₹{item.price}
@@ -273,44 +252,6 @@ export function ItemGrid({
                       <Plus size={14} />
                       Add
                     </button>
-                  ) : null}
-                  {selected ? (
-                    <span className="pointer-events-none absolute -right-1 -top-1 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold leading-none text-white shadow">
-                      {selectedQty}
-                    </span>
-                  ) : null}
-                  {onToggleFavorite ? (
-                    <button
-                      type="button"
-                      onClick={() => onToggleFavorite(item)}
-                      aria-pressed={inFavorites}
-                      aria-label={
-                        inFavorites
-                          ? `Remove ${item.name} from Favorite Items`
-                          : `Add ${item.name} to Favorite Items`
-                      }
-                      data-tooltip={
-                        inFavorites
-                          ? 'Remove from Favorite Items'
-                          : 'Add to Favorite Items'
-                      }
-                      className={`absolute bottom-1.5 right-1.5 z-10 flex size-6 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${
-                        inFavorites ? 'text-primary' : 'text-muted hover:text-primary'
-                      }`}
-                    >
-                      <Heart
-                        size={15}
-                        strokeWidth={1.75}
-                        className={inFavorites ? 'fill-primary' : 'fill-transparent'}
-                      />
-                    </button>
-                  ) : showFavoriteHeart ? (
-                    <span
-                      aria-hidden
-                      className="pointer-events-none absolute bottom-2 right-2 text-primary"
-                    >
-                      <Heart size={13} className="fill-primary" strokeWidth={1.5} />
-                    </span>
                   ) : null}
                 </li>
               )

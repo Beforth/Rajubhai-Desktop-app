@@ -21,6 +21,7 @@ import {
   UtensilsCrossed,
   X,
 } from 'lucide-react'
+import { ChangelogModal } from '../layout/ChangelogModal'
 import { useAuth } from '../../auth/AuthContext'
 import { isCashierUser } from '../../auth/routePermissions'
 import { BrandLogo } from '../brand/BrandLogo'
@@ -592,6 +593,9 @@ export function CaptainOrdersHeader({
       {billingSettingsOpen ? (
         <BillingSettingsModal onClose={() => setBillingSettingsOpen(false)} />
       ) : null}
+
+      {/* Only the once-after-update popup; there is no menu entry here. */}
+      <ChangelogModal open={false} onClose={() => {}} />
     </>
   )
 }

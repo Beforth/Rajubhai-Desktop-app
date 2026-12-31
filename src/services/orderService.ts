@@ -840,8 +840,13 @@ export async function allocateBillNoApi(
 
 // ─── drafts (server-side basket store) ───────────────────────────────────
 
+/** Sent with the number of held bills each time they are listed; every change re-lists. */
+export const HELD_BILLS_EVENT = 'billing:held-bills'
+
 export async function listDraftBillsApi(outletId: string): Promise<DraftBillDto[]> {
-  return jsonRequest<DraftBillDto[]>(ordersPath(outletId, '/drafts/'), 'GET')
+  const rows = await jsonRequest<DraftBillDto[]>(ordersPath(outletId, '/drafts/'), 'GET')
+  window.dispatchEvent(new CustomEvent(HELD_BILLS_EVENT, { detail: rows.length }))
+  return rows
 }
 
 export async function saveDraftBillApi(

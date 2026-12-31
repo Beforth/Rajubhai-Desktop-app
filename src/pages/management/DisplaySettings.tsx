@@ -56,6 +56,15 @@ const PAYMENT_OPTIONS = [
 
 const ORDER_TYPES = ['Delivery', 'Pick Up', 'Dine In'] as const
 
+/** Icons above the bill in Billing and Captain Orders. */
+const QUICK_TOOLS = [
+  ['table', 'Select table'],
+  ['persons', 'No. of Persons'],
+  ['customer', 'Customer'],
+  ['notes', 'Notes'],
+  ['held_bills', 'Held bills'],
+] as const
+
 /** Favorite Items slots: a whole number from 1 to 50 (16 when blank or invalid). */
 function clampFavoriteCount(raw: string): number {
   const parsed = Math.round(Number(raw))
@@ -233,6 +242,7 @@ export default function DisplaySettings({ standalone = false }: { standalone?: b
   const [noDecimalQty, setNoDecimalQty] = useState(false)
   const [categoryScheduling, setCategoryScheduling] = useState(false)
   const [suggestedItems, setSuggestedItems] = useState(true)
+  const [hiddenQuickTools, setHiddenQuickTools] = useState<string[]>([])
 
   const [assignValidation, setAssignValidation] = useState<string[]>([])
   const [markCompleted, setMarkCompleted] = useState<string[]>(['Dine In'])
@@ -375,6 +385,8 @@ export default function DisplaySettings({ standalone = false }: { standalone?: b
       setCategoryScheduling(Boolean(value.consider_category_scheduling_offline))
     if (value.show_suggested_items != null)
       setSuggestedItems(Boolean(value.show_suggested_items))
+    if (Array.isArray(value.hidden_quick_tools))
+      setHiddenQuickTools(value.hidden_quick_tools as string[])
     if (Array.isArray(value.assign_to_validation_types))
       setAssignValidation(value.assign_to_validation_types as string[])
     if (Array.isArray(value.order_kot_completed_types))
@@ -595,6 +607,7 @@ export default function DisplaySettings({ standalone = false }: { standalone?: b
       disable_decimal_item_qty: noDecimalQty,
       consider_category_scheduling_offline: categoryScheduling,
       show_suggested_items: suggestedItems,
+      hidden_quick_tools: hiddenQuickTools,
       assign_to_validation_types: assignValidation,
       order_kot_completed_types: markCompleted,
       item_sorting: itemSorting,
@@ -850,6 +863,28 @@ export default function DisplaySettings({ standalone = false }: { standalone?: b
             onChange={setAllowLowerSettle}
             label="Allow user to settle an order with a lower amount"
           />
+        </div>
+      </ConfigSectionCard>
+
+      <ConfigSectionCard
+        icon={<LayoutGrid size={16} />}
+        title="Billing Quick Tools"
+        description="Choose which icons show above the bill in Billing and Captain Orders. Untick to hide."
+      >
+        <div className="space-y-3">
+          {QUICK_TOOLS.map(([id, label]) => (
+            <CheckRow
+              key={id}
+              checked={!hiddenQuickTools.includes(id)}
+              onChange={() => toggleList(hiddenQuickTools, id, setHiddenQuickTools)}
+              label={label}
+              help={
+                id === 'persons'
+                  ? 'Stays visible while No. of Persons Mandatory is on.'
+                  : undefined
+              }
+            />
+          ))}
         </div>
       </ConfigSectionCard>
 

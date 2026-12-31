@@ -3,12 +3,17 @@ import { isKotFullyReady } from '../../utils/kotPrepStore'
 
 export type DisplayStatus = 'preparing' | 'ready'
 
+/** A Ready token leaves the board this long after it turned Ready. */
+export const READY_MS = 5 * 60 * 1000
+const READY_SINCE_KEY = 'pos-eble-board-ready-since'
+
 export interface DisplayTicket {
   id: string
   tokenNo: string
   customerName: string
   status: DisplayStatus
   createdAt: number
+  readyAt?: number
 }
 
 export function messageForStatus(status: DisplayStatus) {
@@ -48,4 +53,25 @@ export function sortDisplayTickets(tickets: DisplayTicket[]): DisplayTicket[] {
     if (a.status !== b.status) return a.status === 'ready' ? -1 : 1
     return a.createdAt - b.createdAt
   })
+}
+
+/**
+ * A KOT carries no "ready at" time, so the board notes when it first saw each
+ * ticket Ready. Stored, so a reload does not restart the countdown.
+ */
+export function withReadyTimes(tickets: DisplayTicket[]): DisplayTicket[] {
+  let seen: Record<string, number> = {}
+  try {
+    seen = JSON.parse(localStorage.getItem(READY_SINCE_KEY) ?? '{}')
+  } catch {
+    // unreadable: start again
+  }
+  const next: Record<string, number> = {}
+  const stamped = tickets.map((ticket) => {
+    if (ticket.status !== 'ready') return ticket
+    next[ticket.id] = seen[ticket.id] ?? Date.now()
+    return { ...ticket, readyAt: next[ticket.id] }
+  })
+  localStorage.setItem(READY_SINCE_KEY, JSON.stringify(next))
+  return stamped
 }

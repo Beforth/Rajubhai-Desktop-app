@@ -231,8 +231,8 @@ interface BillPanelProps {
 }
 
 const ORDER_TYPES: { id: OrderType; label: string }[] = [
-  { id: 'dine-in', label: 'Dine In' },
   { id: 'pick-up', label: 'Parcel' },
+  { id: 'dine-in', label: 'Dine In' },
 ]
 
 const PAYMENTS: { id: PaymentMethod; label: string; icon: typeof Banknote }[] = [
@@ -322,7 +322,6 @@ export function BillPanel({
     itemId: string
     itemName: string
   } | null>(null)
-  const [pendingLineDelete, setPendingLineDelete] = useState<CartLine | null>(null)
   const [clearAllOpen, setClearAllOpen] = useState(false)
   const [clearCustomerOpen, setClearCustomerOpen] = useState(false)
   const selectedTable = tables.find((t) => t.id === tableId)
@@ -425,7 +424,7 @@ export function BillPanel({
 
   const deliveryValue = Number(deliveryCharge) || 0
   const containerValue = Number(containerCharge) || 0
-  const { showTip } = useDisplaySettings()
+  const { showTip, hiddenQuickTools, personsMandatory } = useDisplaySettings()
   const tipValue = showTip ? Number(tip) || 0 : 0
   const paidValue = Number(customerPaid) || 0
 
@@ -702,26 +701,6 @@ export function BillPanel({
       />
 
       <ConfirmDialog
-        open={Boolean(pendingLineDelete)}
-        compact
-        title="Remove item from bill"
-        target={pendingLineDelete?.name}
-        message={
-          pendingLineDelete
-            ? pendingLineDelete.qty > 1
-              ? `${pendingLineDelete.qty} × ${pendingLineDelete.name} will be removed from this bill.`
-              : `${pendingLineDelete.name} will be removed from this bill.`
-            : undefined
-        }
-        note="The bill updates as if this item was never added — nothing is settled until you save or settle."
-        confirmLabel="Remove"
-        onConfirm={() => {
-          if (pendingLineDelete) onRemoveLine(pendingLineDelete.id)
-          setPendingLineDelete(null)
-        }}
-        onClose={() => setPendingLineDelete(null)}
-      />
-      <ConfirmDialog
         open={clearAllOpen}
         title="Remove all items"
         target={`${lines.length} item${lines.length === 1 ? '' : 's'}`}
@@ -803,118 +782,128 @@ export function BillPanel({
 
       {/* Quick tools */}
       <div className="relative flex items-center gap-1.5 border-b border-line px-2 py-2">
-        <TooltipWrapper
-          label={
-            dineInFieldsLocked ? 'Not applicable for this order type' : 'Select table'
-          }
-        >
-          <button
-            type="button"
-            aria-label="Select table"
-            disabled={dineInFieldsLocked}
-            onClick={() => {
-              setTablePickerOpen((open) => !open)
-              setGuestsPickerOpen(false)
-              onCustomerFormOpenChange(false)
-            }}
-            className="relative inline-flex size-9 items-center justify-center rounded-lg border border-line text-muted hover:bg-page hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+        {hiddenQuickTools.includes('table') ? null : (
+          <TooltipWrapper
+            label={
+              dineInFieldsLocked ? 'Not applicable for this order type' : 'Select table'
+            }
           >
-            <Utensils size={16} />
-            {selectedTable ? (
-              <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">
-                {selectedTable.areaName === 'Party Hall'
-                  ? `P${selectedTable.tableNo.replace(/\D/g, '')}`
-                  : selectedTable.tableNo}
-              </span>
-            ) : null}
-          </button>
-        </TooltipWrapper>
-        <TooltipWrapper
-          label={
-            dineInFieldsLocked
-              ? 'Not applicable for this order type'
-              : guests === 0
-                ? 'No. of Persons'
-                : `Guests: ${guests}`
-          }
-        >
+            <button
+              type="button"
+              aria-label="Select table"
+              disabled={dineInFieldsLocked}
+              onClick={() => {
+                setTablePickerOpen((open) => !open)
+                setGuestsPickerOpen(false)
+                onCustomerFormOpenChange(false)
+              }}
+              className="relative inline-flex size-9 items-center justify-center rounded-lg border border-line text-muted hover:bg-page hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Utensils size={16} />
+              {selectedTable ? (
+                <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">
+                  {selectedTable.areaName === 'Party Hall'
+                    ? `P${selectedTable.tableNo.replace(/\D/g, '')}`
+                    : selectedTable.tableNo}
+                </span>
+              ) : null}
+            </button>
+          </TooltipWrapper>
+        )}
+        {hiddenQuickTools.includes('persons') && !personsMandatory ? null : (
+          <TooltipWrapper
+            label={
+              dineInFieldsLocked
+                ? 'Not applicable for this order type'
+                : guests === 0
+                  ? 'No. of Persons'
+                  : `Guests: ${guests}`
+            }
+          >
+            <button
+              type="button"
+              aria-label={guests === 0 ? 'No. of Persons' : `Guests: ${guests}`}
+              disabled={dineInFieldsLocked}
+              onClick={() => {
+                setTablePickerOpen(false)
+                onCustomerFormOpenChange(false)
+                setGuestsPickerOpen((open) => !open)
+              }}
+              className={`relative inline-flex size-9 items-center justify-center rounded-lg border transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                guestsPickerOpen || guests > 0
+                  ? 'border-primary bg-primary/5 text-primary'
+                  : 'border-line text-muted hover:bg-page hover:text-ink'
+              }`}
+            >
+              <Users size={16} />
+              {guests > 0 ? (
+                <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">
+                  {guests}
+                </span>
+              ) : null}
+            </button>
+          </TooltipWrapper>
+        )}
+        {hiddenQuickTools.includes('customer') ? null : (
           <button
             type="button"
-            aria-label={guests === 0 ? 'No. of Persons' : `Guests: ${guests}`}
-            disabled={dineInFieldsLocked}
+            aria-label="Customer"
+            data-tooltip="Customer"
             onClick={() => {
               setTablePickerOpen(false)
-              onCustomerFormOpenChange(false)
-              setGuestsPickerOpen((open) => !open)
+              setGuestsPickerOpen(false)
+              onCustomerFormOpenChange(!customerFormOpen)
             }}
-            className={`relative inline-flex size-9 items-center justify-center rounded-lg border transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-              guestsPickerOpen || guests > 0
+            className={`inline-flex size-9 items-center justify-center rounded-lg border transition-colors ${
+              customerFormOpen
                 ? 'border-primary bg-primary/5 text-primary'
                 : 'border-line text-muted hover:bg-page hover:text-ink'
             }`}
           >
-            <Users size={16} />
-            {guests > 0 ? (
-              <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">
-                {guests}
-              </span>
+            <UserRound size={16} />
+          </button>
+        )}
+        {hiddenQuickTools.includes('notes') ? null : (
+          <button
+            type="button"
+            aria-label="Notes"
+            data-tooltip="Notes"
+            onClick={() => {
+              setTablePickerOpen(false)
+              setGuestsPickerOpen(false)
+              onNotesClick?.()
+            }}
+            className={`relative inline-flex size-9 items-center justify-center rounded-lg border transition-colors ${
+              hasOrderNote
+                ? 'border-primary bg-primary/5 text-primary'
+                : 'border-line text-muted hover:bg-page hover:text-ink'
+            }`}
+          >
+            <StickyNote size={16} />
+            {hasOrderNote ? (
+              <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary" />
             ) : null}
           </button>
-        </TooltipWrapper>
-        <button
-          type="button"
-          aria-label="Customer"
-          data-tooltip="Customer"
-          onClick={() => {
-            setTablePickerOpen(false)
-            setGuestsPickerOpen(false)
-            onCustomerFormOpenChange(!customerFormOpen)
-          }}
-          className={`inline-flex size-9 items-center justify-center rounded-lg border transition-colors ${
-            customerFormOpen
-              ? 'border-primary bg-primary/5 text-primary'
-              : 'border-line text-muted hover:bg-page hover:text-ink'
-          }`}
-        >
-          <UserRound size={16} />
-        </button>
-        <button
-          type="button"
-          aria-label="Notes"
-          data-tooltip="Notes"
-          onClick={() => {
-            setTablePickerOpen(false)
-            setGuestsPickerOpen(false)
-            onNotesClick?.()
-          }}
-          className={`relative inline-flex size-9 items-center justify-center rounded-lg border transition-colors ${
-            hasOrderNote
-              ? 'border-primary bg-primary/5 text-primary'
-              : 'border-line text-muted hover:bg-page hover:text-ink'
-          }`}
-        >
-          <StickyNote size={16} />
-          {hasOrderNote ? (
-            <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary" />
-          ) : null}
-        </button>
-        <button
-          type="button"
-          data-tooltip="Held bills"
-          aria-label="Held bills"
-          onClick={() => {
-            setTablePickerOpen(false)
-            setGuestsPickerOpen(false)
-            onCustomerFormOpenChange(false)
-            onOpenDrafts?.()
-          }}
-          className="relative inline-flex size-9 items-center justify-center rounded-lg border border-line text-muted hover:bg-page hover:text-primary"
-        >
-          <FilePenLine size={16} />
-          <span className="absolute -right-1 -top-1 flex min-w-4 items-center justify-center rounded-full bg-primary px-0.5 text-[10px] font-bold text-white">
-            {draftCount > 99 ? '99+' : draftCount}
-          </span>
-        </button>
+        )}
+        {hiddenQuickTools.includes('held_bills') ? null : (
+          <button
+            type="button"
+            data-tooltip="Held bills"
+            aria-label="Held bills"
+            onClick={() => {
+              setTablePickerOpen(false)
+              setGuestsPickerOpen(false)
+              onCustomerFormOpenChange(false)
+              onOpenDrafts?.()
+            }}
+            className="relative inline-flex size-9 items-center justify-center rounded-lg border border-line text-muted hover:bg-page hover:text-primary"
+          >
+            <FilePenLine size={16} />
+            <span className="absolute -right-1 -top-1 flex min-w-4 items-center justify-center rounded-full bg-primary px-0.5 text-[10px] font-bold text-white">
+              {draftCount > 99 ? '99+' : draftCount}
+            </span>
+          </button>
+        )}
         <button
           type="button"
           aria-label="Delete all items"
@@ -1322,16 +1311,27 @@ export function BillPanel({
                             key={line.id}
                             className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 px-3 py-2.5"
                           >
-                            <span className="min-w-0">
-                              <span data-tooltip={line.name} className="block truncate text-sm font-medium text-ink">
-                                {line.name}
-                              </span>
-                              {line.note ? (
-                                <span className="mt-0.5 block text-xs italic text-muted">
-                                  [Note] {line.note}
+                            <div className="flex min-w-0 items-start gap-2">
+                              <button
+                                type="button"
+                                aria-label={`Remove ${line.name}`}
+                                data-tooltip={`Remove ${line.name}`}
+                                onClick={() => onRemoveLine(line.id)}
+                                className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-white hover:bg-primary-hover"
+                              >
+                                <X size={11} strokeWidth={2.5} />
+                              </button>
+                              <span className="min-w-0">
+                                <span data-tooltip={line.name} className="block truncate text-sm font-medium text-ink">
+                                  {line.name}
                                 </span>
-                              ) : null}
-                            </span>
+                                {line.note ? (
+                                  <span className="mt-0.5 block text-xs italic text-muted">
+                                    [Note] {line.note}
+                                  </span>
+                                ) : null}
+                              </span>
+                            </div>
                             <div className="flex w-24 items-center justify-center gap-1">
                               <button
                                 type="button"
@@ -1376,15 +1376,6 @@ export function BillPanel({
                                 }`}
                               >
                                 <StickyNote size={14} />
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={`Remove ${line.name}`}
-                                data-tooltip={`Remove ${line.name}`}
-                                onClick={() => setPendingLineDelete(line)}
-                                className="inline-flex size-7 items-center justify-center rounded text-muted hover:bg-primary/10 hover:text-primary"
-                              >
-                                <Trash2 size={14} />
                               </button>
                             </span>
                           </li>
@@ -1570,10 +1561,7 @@ export function BillPanel({
             >
               Advance Order
             </button>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <div>
+            <div className="ml-auto text-right">
               <span className="text-sm font-semibold text-ink">Total</span>
               {hasSentKots && currentTotal > 0 ? (
                 <p className="text-[11px] text-muted">
@@ -1586,7 +1574,7 @@ export function BillPanel({
                 </p>
               ) : null}
             </div>
-            <span className="text-2xl font-bold text-accent">
+            <span className="text-2xl font-bold text-ink">
               {roundedTotal.toLocaleString('en-IN', {
                 minimumFractionDigits: 0,
                 maximumFractionDigits: 2,
@@ -1701,24 +1689,6 @@ export function BillPanel({
                 searchable={false}
                 triggerClassName="h-10 w-full bg-white"
               />
-            </div>
-          ) : null}
-
-          {payment === 'other' ? (
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-page px-3 py-2 text-sm">
-              <span className="min-w-0 truncate text-ink">
-                <span className="text-muted">Other: </span>
-                <span className="font-semibold">
-                  {otherPaymentType ?? paymentTypeOptions[0]}
-                </span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setOtherModalOpen(true)}
-                className="shrink-0 text-xs font-semibold text-primary hover:underline"
-              >
-                Change
-              </button>
             </div>
           ) : null}
 

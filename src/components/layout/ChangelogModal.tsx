@@ -1,14 +1,16 @@
-import { useEffect, useId } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CircleCheck, Sparkles, X } from 'lucide-react'
 import { brand } from '../../theme/brand'
 
 /**
- * Newest first, written for the people using the POS. Add an entry on top for
- * each release and set `brand.appVersion` to the desktop app's version, so the
- * number here is the one the update message shows.
+ * Newest first, written for the people using the POS. Every change they can see
+ * goes here the day it is made: add a line to that day's entry, or a new entry
+ * on top. `version` is the release carrying it; set `brand.appVersion` to the
+ * desktop app's version, so it matches the update message.
  */
 export interface ChangelogEntry {
+  date: string
   version: string
   title: string
   items: string[]
@@ -16,14 +18,55 @@ export interface ChangelogEntry {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '31 Dec 2026',
+    version: '1.0.27',
+    title: 'Choose bill icons, customer name on the KOT',
+    items: [
+      'Billing and Captain Orders: choose which icons show above the bill (table, persons, customer, notes, held bills) in Outlet Settings > Display',
+      'The KOT prints the customer name on its own line, as "Name : ..."',
+      'Fixed: the customer name was sometimes missing from the KOT when Cash, Card or UPI was tapped after typing it',
+      "This What's new screen shows the date of each change",
+      'Customer display: a Ready token shows a 5 minute timer and leaves the screen when it ends',
+      'Billing: Split and Advance Order sit on the same row as the Total, and the Total amount is black',
+      'A customer name entered after the KOT was sent now prints when that KOT is reprinted',
+      "After an update, What's new opens once by itself; open it again from the menu",
+    ],
+  },
+  {
+    date: '30 Dec 2026',
+    version: '1.0.27',
+    title: 'Hold bill, simpler billing screen and new KOT slip',
+    items: [
+      'Billing: Parcel is now the left button and Dine In the right; Dine In is still selected to start with',
+      'Hold saves a bill at once, without asking for a name, and gives it a token number',
+      'The On Hold list can be searched and a held bill removed with the red ×; the Hold icon shows how many are waiting',
+      'A red × removes an item from the bill; an item not yet sent to the kitchen goes without asking',
+      'Item cards no longer show the heart or the quantity corner; favourite items are set in Menu > Edit item on the website',
+      'The "Other: type / Change" row under the payment buttons is gone; pressing Other still opens the choices',
+      'The KOT prints in a new slip layout with Item, Special Note and Qty. columns',
+      'Toast Messages uses on / off switches',
+      'Menu: items added by CSV import are numbered 01, 02 ...',
+    ],
+  },
+  {
+    date: '30 Dec 2026',
     version: '1.0.26',
     title: 'Movable Offline badge and a reload key',
     items: [
       'Windows app: drag the Offline badge anywhere on the screen; it stays where you leave it',
       'Windows app: Ctrl+Shift+R reloads the screen instead of opening Day End Summary (Ctrl+R still opens it)',
+      'Billing > Outlet Settings > Toast Messages: choose which confirmation messages show',
+      'The KOT lists each add-on under its item',
+      'A long item name in the cart shows in full when you point at it',
+      'Menu: add-ons and variations can be imported from CSV files',
+      'Menu: Add Item and Edit Item have separate Variation and Addon switches',
+      'Menu: an item with variations may have a base price of 0',
+      'Menu: "Import Excel" on Addons and Variants works, and separate items per size become one item that asks for the size',
+      'Menu on / off: "All items" shows the whole menu at once',
     ],
   },
   {
+    date: '24 Dec 2026',
     version: '1.0.25',
     title: 'Offline billing, printing and report search',
     items: [
@@ -35,6 +78,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: '23 Dec 2026',
     version: '1.0.24',
     title: 'Rider tracking, Windows app screens and printer warning',
     items: [
@@ -45,6 +89,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: '17 Dec 2026',
     version: '1.0.23',
     title: 'Windows app and faster billing',
     items: [
@@ -58,6 +103,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: '16 Dec 2026',
     version: '1.0.22',
     title: 'Offline billing, delivery riders and Super Admin',
     items: [
@@ -71,6 +117,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: '9 Dec 2026',
     version: '1.0.21',
     title: 'Online orders, cancellations and Chaat KOT',
     items: [
@@ -84,6 +131,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: '8 Dec 2026',
     version: '1.0.20',
     title: 'Kitchen login and install as an app',
     items: [
@@ -93,6 +141,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: 'Nov–Dec 2026',
     version: '1.0.19',
     title: 'Takeaway, online payment and website / app switches',
     items: [
@@ -104,6 +153,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: 'Nov–Dec 2026',
     version: '1.0.18',
     title: 'Action Center and more inventory tools',
     items: [
@@ -115,6 +165,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: 'Nov–Dec 2026',
     version: '1.0.17',
     title: 'Activity logs and accounting screens',
     items: [
@@ -124,6 +175,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: 'Nov–Dec 2026',
     version: '1.0.16',
     title: 'Finance, customer accounts and the food app',
     items: [
@@ -135,6 +187,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: '16 Nov 2026',
     version: '1.0.15',
     title: 'Order sound and clearer prints',
     items: [
@@ -143,6 +196,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: '5 Nov 2026',
     version: '1.0.14',
     title: 'Website ordering and inventory reports',
     items: [
@@ -153,6 +207,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: '2 Nov 2026',
     version: '1.0.13',
     title: 'Finished goods, goods categories and billing-to-inventory stock',
     items: [
@@ -170,6 +225,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: 'Oct–Nov 2026',
     version: '1.0.12',
     title: 'Outlet setup stored per outlet',
     items: [
@@ -181,6 +237,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: 'Oct–Nov 2026',
     version: '1.0.11',
     title: 'Billing follows your settings',
     items: [
@@ -190,6 +247,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: 'Oct–Nov 2026',
     version: '1.0.10',
     title: 'Variations, advance orders and KOT numbering',
     items: [
@@ -203,6 +261,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: 'Oct–Nov 2026',
     version: '1.0.9',
     title: 'Online order and menu import additions',
     items: [
@@ -211,6 +270,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: 'Oct–Nov 2026',
     version: '1.0.8',
     title: 'Cancelling an order asks why',
     items: [
@@ -218,6 +278,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: 'Oct–Nov 2026',
     version: '1.0.7',
     title: 'Many new reports and billing outlet settings',
     items: [
@@ -229,6 +290,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: 'Oct–Nov 2026',
     version: '1.0.6',
     title: 'Printers, expenses, withdrawals and currency rates',
     items: [
@@ -240,6 +302,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: 'Oct–Nov 2026',
     version: '1.0.5',
     title: 'Live Orders, All Orders and KOT numbers',
     items: [
@@ -249,6 +312,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: 'Oct–Nov 2026',
     version: '1.0.4',
     title: 'Reports, menu import and variations in billing',
     items: [
@@ -261,6 +325,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: 'Oct–Nov 2026',
     version: '1.0.3',
     title: 'Online order acceptance and menu fixes',
     items: [
@@ -274,6 +339,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: 'Oct–Nov 2026',
     version: '1.0.2',
     title: 'Wera webhooks and pushing the menu to Swiggy and Zomato',
     items: [
@@ -284,6 +350,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: '27 Oct 2026',
     version: '1.0.1',
     title: 'Billing counter, KOT and Live Orders improvements',
     items: [
@@ -301,6 +368,7 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    date: '18 Aug 2026',
     version: '1.0.0',
     title: 'Initial release',
     items: [
@@ -319,13 +387,45 @@ interface ChangelogModalProps {
   onClose: () => void
 }
 
+/** The newest entry this computer has been shown. */
+const SEEN_KEY = 'rajubhai.whatsNewSeen'
+
+/** Counts the lines too, so lines added to a day already seen are shown. */
+const entryKey = (entry: ChangelogEntry) =>
+  `${entry.date}|${entry.version}|${entry.items.length}`
+
+/** Entries to pop up after an update; none once they have been closed. */
+function unseenEntries(): ChangelogEntry[] {
+  const seen = localStorage.getItem(SEEN_KEY) ?? ''
+  if (seen === entryKey(changelogEntries[0])) return []
+  const last = changelogEntries.findIndex((entry) =>
+    seen.startsWith(`${entry.date}|${entry.version}|`),
+  )
+  // Never seen any (or only the newest, since extended): just the newest.
+  return changelogEntries.slice(0, Math.max(last, 1))
+}
+
+/**
+ * The What's new window. Opens when `open`, and once by itself after an update
+ * with only what is new, so every header that renders it gets the popup.
+ */
 export function ChangelogModal({ open, onClose }: ChangelogModalProps) {
   const titleId = useId()
+  const [unseen, setUnseen] = useState(unseenEntries)
+  const popup = !open && unseen.length > 0
+  const visible = open || popup
+  const entries = popup ? unseen : changelogEntries
+
+  const close = useCallback(() => {
+    localStorage.setItem(SEEN_KEY, entryKey(changelogEntries[0]))
+    setUnseen([])
+    onClose()
+  }, [onClose])
 
   useEffect(() => {
-    if (!open) return
+    if (!visible) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') close()
     }
     window.addEventListener('keydown', onKeyDown)
     const previous = document.body.style.overflow
@@ -334,9 +434,9 @@ export function ChangelogModal({ open, onClose }: ChangelogModalProps) {
       window.removeEventListener('keydown', onKeyDown)
       document.body.style.overflow = previous
     }
-  }, [open, onClose])
+  }, [visible, close])
 
-  if (!open) return null
+  if (!visible) return null
 
   return createPortal(
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
@@ -344,7 +444,7 @@ export function ChangelogModal({ open, onClose }: ChangelogModalProps) {
         type="button"
         aria-label="Close changelog"
         className="absolute inset-0 cursor-pointer bg-ink/40"
-        onClick={onClose}
+        onClick={close}
       />
       <div
         role="dialog"
@@ -359,7 +459,7 @@ export function ChangelogModal({ open, onClose }: ChangelogModalProps) {
             </span>
             <div className="min-w-0">
               <h2 id={titleId} className="text-lg font-bold leading-tight text-ink">
-                What&apos;s new
+                {popup ? 'What’s new in this update' : 'What’s new'}
               </h2>
               <p className="mt-0.5 text-sm text-muted">
                 {brand.shortName} · Release notes
@@ -374,7 +474,7 @@ export function ChangelogModal({ open, onClose }: ChangelogModalProps) {
               type="button"
               aria-label="Close"
               data-tooltip="Close"
-              onClick={onClose}
+              onClick={close}
               className="inline-flex size-8 items-center justify-center rounded-lg text-muted hover:bg-page hover:text-ink"
             >
               <X size={18} />
@@ -384,8 +484,8 @@ export function ChangelogModal({ open, onClose }: ChangelogModalProps) {
 
         <div className="min-h-0 flex-1 overflow-y-auto bg-page px-6 py-5">
           <ol className="relative space-y-5 border-l-2 border-line pl-6">
-            {changelogEntries.map((entry, index) => (
-              <li key={entry.version} className="relative">
+            {entries.map((entry, index) => (
+              <li key={`${entry.date}-${entry.version}`} className="relative">
                 <span
                   aria-hidden
                   className={`absolute -left-[33px] top-5 size-4 rounded-full border-2 border-page ${
@@ -395,6 +495,9 @@ export function ChangelogModal({ open, onClose }: ChangelogModalProps) {
                 <article className="rounded-xl border border-line bg-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-md bg-primary/10 px-2 py-0.5 text-sm font-bold text-primary">
+                      {entry.date}
+                    </span>
+                    <span className="text-xs font-semibold text-muted">
                       v{entry.version}
                     </span>
                     {index === 0 ? (
@@ -425,6 +528,21 @@ export function ChangelogModal({ open, onClose }: ChangelogModalProps) {
             ))}
           </ol>
         </div>
+
+        {popup ? (
+          <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-3">
+            <p className="text-sm text-muted">
+              See it again any time from What&apos;s New in the menu.
+            </p>
+            <button
+              type="button"
+              onClick={close}
+              className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-white hover:bg-primary-hover"
+            >
+              Got it
+            </button>
+          </footer>
+        ) : null}
       </div>
     </div>,
     document.body,

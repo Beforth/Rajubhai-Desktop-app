@@ -138,6 +138,7 @@ export default function SalesSummaryReport() {
           <h1 className="text-lg font-bold text-ink">Sales Report</h1>
           <p className="text-xs text-muted">
             {displayDate(from)} – {displayDate(to)}
+            {data?.window ? ` (${data.window})` : ''}
             {data ? ` · ${orderCount} bill${orderCount === 1 ? '' : 's'}` : ''}
           </p>
         </div>

@@ -127,6 +127,7 @@ export default function CategorySummaryReport() {
           <h1 className="text-lg font-bold text-ink">Category Report</h1>
           <p className="text-xs text-muted">
             {displayDate(from)} – {displayDate(to)}
+            {data?.window ? ` (${data.window})` : ''}
             {data ? ` · ${data.rows.length} categor${data.rows.length === 1 ? 'y' : 'ies'}` : ''}
           </p>
         </div>

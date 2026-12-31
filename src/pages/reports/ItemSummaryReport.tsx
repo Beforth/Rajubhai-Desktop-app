@@ -165,6 +165,7 @@ export default function ItemSummaryReport() {
           <h1 className="text-lg font-bold text-ink">Item Report</h1>
           <p className="text-xs text-muted">
             {displayDate(from)} – {displayDate(to)}
+            {data?.window ? ` (${data.window})` : ''}
             {data ? ` · ${itemCount} item${itemCount === 1 ? '' : 's'} in ${groups.length} categor${groups.length === 1 ? 'y' : 'ies'}` : ''}
           </p>
         </div>

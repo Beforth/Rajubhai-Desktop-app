@@ -22,7 +22,7 @@ interface BillSequence {
 }
 
 interface Held {
-  /** Day End that this KOT run belongs to; a new Day End starts numbering again at 1. */
+  /** Business day this KOT run belongs to; it changes at the outlet's Closing Hours. */
   period: string
   kots: Run[]
   bills: BillSequence[]
@@ -65,10 +65,13 @@ export async function topUpNumbers(
   const needKots = left(held.kots) < LOW_KOTS
   const needBills = held.bills.length === 0 || held.bills.some((seq) => left(seq.runs) < LOW_BILLS)
   const got = await reserve(needKots ? WANT_KOTS : 0, needBills ? WANT_BILLS : 0)
-  // A Day End restarts KOT numbering; numbers held from before it would now be wrong.
-  if (got.period !== held.period) held.kots = []
+  // A new business day restarts KOT numbering; numbers held from before it are dropped
+  // and fresh ones fetched at once.
+  const newDay = got.period !== held.period
+  if (newDay) held.kots = []
   held.period = got.period
-  if (got.kot) held.kots.push({ next: got.kot.start, end: got.kot.end })
+  const kot = got.kot ?? (newDay ? (await reserve(WANT_KOTS, 0)).kot : null)
+  if (kot) held.kots.push({ next: kot.start, end: kot.end })
   for (const row of got.bills) {
     let seq = held.bills.find((entry) => entry.sequenceId === row.sequence_id)
     if (!seq) {
@@ -138,7 +141,7 @@ export async function takeBillNo(outletId: string, orderType: string): Promise<s
   return `${seq.prefix}${String(number).padStart(seq.length || 2, '0')}${seq.suffix}`
 }
 
-/** A Day End on the server started a new KOT period. */
+/** Drop the held KOT numbers. */
 export async function forgetKotNumbers(outletId: string): Promise<void> {
   const held = await load(outletId)
   held.kots = []

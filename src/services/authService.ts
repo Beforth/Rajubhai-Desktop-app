@@ -1,5 +1,6 @@
 import { apiRequest, multipartApiRequest } from './apiClient'
 import { AUTH_TOKEN_KEY } from '../auth/storage'
+import { storeBusinessOffset } from '../utils/businessDay'
 
 export interface LoginCredentials {
   identifier: string
@@ -101,6 +102,7 @@ type LoginData = {
 type PermissionsData = {
   permissions: string[]
   outlet_id?: number | null
+  business_offset_minutes?: number
 }
 
 function mapMembership(item: ApiMembership): OutletMembership {
@@ -147,6 +149,7 @@ export async function fetchPermissionsApi(
       token: accessToken,
     },
   )
+  storeBusinessOffset(data.business_offset_minutes ?? 0)
   return {
     permissions: data.permissions ?? [],
     outletId: data.outlet_id ?? null,

@@ -7,5 +7,5 @@ export const brand = {
   address: 'Shop 01, Sunrich Apartment, Satpur, College Road, Nashik',
   panNumber: '-',
   currency: '₹',
-  appVersion: '1.0.28',
+  appVersion: '1.0.29',
 } as const

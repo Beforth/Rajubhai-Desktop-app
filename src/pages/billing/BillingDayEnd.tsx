@@ -22,7 +22,7 @@ import { useNewOrder } from '../../state/useNewOrder'
 
 const PAGE_SIZE = 15
 
-/** What Day End will clear off the Live Orders boards. */
+/** What is still open, shown before closing the day. */
 interface LiveBoardsPreview {
   running: number
   kitchen: number
@@ -376,17 +376,17 @@ export default function BillingDayEnd() {
       <ConfirmDialog
         open={confirmOpen}
         title="Close the day?"
-        message="Day End saves today's summary and starts a new business day. Live Orders boards will start again from zero."
+        message="Day End saves the day's summary. KOT numbers and Live Orders start again by themselves at your outlet's Closing Hours."
         consequences={
           preview
             ? [
-                `Bills waiting for payment: ${plural(preview.running, 'unpaid order')} will be cleared`,
-                `Food in the kitchen: ${plural(preview.kitchen, 'open ticket')} will be cleared`,
-                `Tables in use: ${plural(preview.tables, 'running table')} will be cleared`,
+                `Bills waiting for payment: ${plural(preview.running, 'unpaid order')}`,
+                `Food in the kitchen: ${plural(preview.kitchen, 'open ticket')}`,
+                `Tables in use: ${plural(preview.tables, 'running table')}`,
               ]
             : ['Checking Live Orders…']
         }
-        note="Nothing is deleted. Unpaid bills stay in All Orders and Due Payments, and tickets stay in the KOT register."
+        note="Unpaid bills and tables stay open. Only unpaid ones from before yesterday leave Live Orders; they stay in All Orders, Due Payments and the KOT register."
         confirmLabel="Close Day"
         tone="primary"
         loading={closing}

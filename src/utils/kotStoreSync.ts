@@ -9,6 +9,7 @@ import {
   removeKotTicket,
   upsertKotTicketFromServer,
 } from './tableStatusStore'
+import { msToNextRollover } from './businessDay'
 
 /**
  * KOT statuses that still count as live kitchen work. A ticket in any of these
@@ -27,8 +28,8 @@ const PAGE_SIZE = 100
  * hold that are server-backed but no longer open are **removed**. That removal
  * is the point: the rail has no backlog, so a ticket closed in another tab (or
  * while this screen was disconnected) still uses to linger locally forever and
- * reads as a ticket "from nowhere". No date scoping — live work carries across
- * midnight (STANDARDS §22); only Day End resets them.
+ * reads as a ticket "from nowhere". The server decides what is still live: the
+ * current business day (it ends at Closing Hours) plus anything still unpaid.
  *
  * Deliberately **additive**: an already-known ticket is left untouched rather
  * than re-mapped, so local display context (prices) is not clobbered. The only
@@ -42,8 +43,16 @@ const PAGE_SIZE = 100
 // each run pages through every KOT, so callers share one run per outlet.
 const inflightSync = new Map<string, Promise<boolean>>()
 
+// The boards start over at Closing Hours; a screen left open syncs again then.
+let rolloverTimer: number | undefined
+
 export function syncKotStoreFromServer(outletId: string): Promise<boolean> {
   if (!outletId) return Promise.resolve(false)
+  window.clearTimeout(rolloverTimer)
+  rolloverTimer = window.setTimeout(
+    () => void syncKotStoreFromServer(outletId),
+    msToNextRollover() + 5000,
+  )
   const pending = inflightSync.get(outletId)
   if (pending) return pending
   const run = runKotSync(outletId).finally(() => inflightSync.delete(outletId))
@@ -61,8 +70,7 @@ async function runKotSync(outletId: string): Promise<boolean> {
       const res: KotsPage = await listKotsApi(outletId, {
         page,
         page_size: PAGE_SIZE,
-        // Day End starts the boards over: an open ticket from before the last
-        // close is not live work any more, and is pruned below.
+        // Only what the boards show; anything else is pruned below.
         sinceDayEnd: true,
       })
       for (const dto of res.results) {

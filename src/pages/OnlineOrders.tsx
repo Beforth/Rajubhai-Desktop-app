@@ -33,6 +33,7 @@ import {
   type OnlineOrderRow,
 } from '../utils/onlineOrderRows'
 import { brand } from '../theme/brand'
+import { businessDate } from '../utils/businessDay'
 
 const PAGE_SIZE = 5
 
@@ -70,9 +71,10 @@ function matchesRecordType(
   from: string,
   to: string,
 ): boolean {
-  const received = new Date(row.receivedAt)
-  if (Number.isNaN(received.getTime())) return true
-  const now = new Date()
+  if (Number.isNaN(new Date(row.receivedAt).getTime())) return true
+  // Both shifted to business days, so "today" matches the reports.
+  const received = businessDate(new Date(row.receivedAt))
+  const now = businessDate()
 
   if (recordType === 'today') {
     return received.toDateString() === now.toDateString()

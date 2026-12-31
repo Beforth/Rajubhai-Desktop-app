@@ -104,6 +104,7 @@ export default function LocalitySummaryReport() {
         from,
         to,
         data ? `${rows.length} localit${rows.length === 1 ? 'y' : 'ies'}` : undefined,
+        data?.window,
       )}
     >
       <ReportFilterBar from={from} to={to} onRange={setRange} onExport={exportCsv}>

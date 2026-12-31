@@ -8,6 +8,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { formatDayMonth } from '../../utils/format'
+import { businessDate } from '../../utils/businessDay'
 
 export interface DateRangeOption {
   value: string
@@ -87,7 +88,7 @@ function formatDdMmYyyy(date: Date): string {
 
 function rangeForPreset(
   preset: string,
-  today = startOfDay(new Date()),
+  today = startOfDay(businessDate()),
 ): [Date, Date] {
   switch (preset) {
     case 'yesterday': {
@@ -168,7 +169,7 @@ function MonthGrid({
   onNext,
 }: MonthGridProps) {
   const cells = useMemo(() => buildMonthCells(viewMonth), [viewMonth])
-  const today = startOfDay(new Date())
+  const today = startOfDay(businessDate())
 
   return (
     <div className="w-[240px]">

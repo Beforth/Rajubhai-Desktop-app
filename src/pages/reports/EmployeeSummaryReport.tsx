@@ -98,6 +98,7 @@ export default function EmployeeSummaryReport() {
         [user?.outlet, data ? `${billers.length} billing user${billers.length === 1 ? '' : 's'}` : '']
           .filter(Boolean)
           .join(' · ') || undefined,
+        data?.window,
       )}
     >
       <ReportFilterBar from={from} to={to} onRange={setRange} onExport={exportCsv}>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { businessDate } from '../utils/businessDay'
 
 /** Date range state shared by the dashboard panels (mirrors DatePickerPill). */
 export interface DashboardRange {
@@ -29,7 +30,7 @@ export function rangeToQuery(range: DashboardRange): {
       to: range.customTo || range.customFrom || undefined,
     }
   }
-  const today = startOfDay(new Date())
+  const today = startOfDay(businessDate())
   switch (range.value) {
     case 'yesterday': {
       const y = new Date(today)

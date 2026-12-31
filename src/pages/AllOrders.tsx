@@ -60,6 +60,7 @@ import { useSubOrderTypes } from '../services/useSubOrderTypes'
 import { brand } from '../theme/brand'
 import { formatDayMonth, formatINR, formatNumber } from '../utils/format'
 import { downloadCsv } from '../utils/exportCsv'
+import { businessDate } from '../utils/businessDay'
 
 type OrdersTab = 'order' | 'advance'
 
@@ -211,8 +212,8 @@ export default function AllOrders() {
   const [advanceLoading, setAdvanceLoading] = useState(false)
   const [advanceModalOpen, setAdvanceModalOpen] = useState(false)
 
-  const [startDate, setStartDate] = useState(() => atStartOfDay(new Date()))
-  const [endDate, setEndDate] = useState(() => atEndOfDay(new Date()))
+  const [startDate, setStartDate] = useState(() => atStartOfDay(businessDate()))
+  const [endDate, setEndDate] = useState(() => atEndOfDay(businessDate()))
   const [advanceDate, setAdvanceDate] = useState(() => atStartOfDay(new Date()))
 
   useEffect(() => {
@@ -386,8 +387,8 @@ export default function AllOrders() {
     setGrandTotalOp('=')
     setGrandTotalValue('')
     setGstin('all')
-    setStartDate(atStartOfDay(new Date()))
-    setEndDate(atEndOfDay(new Date()))
+    setStartDate(atStartOfDay(businessDate()))
+    setEndDate(atEndOfDay(businessDate()))
     setAdvanceDate(atStartOfDay(new Date()))
     setSearched(true)
     setPage(1)

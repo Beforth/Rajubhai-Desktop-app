@@ -156,7 +156,7 @@ export default function ExecutiveSalesSummaryReport() {
   }
 
   return (
-    <ReportShell title="Executive Sales Summary" subtitle={reportSubtitle(from, to)}>
+    <ReportShell title="Executive Sales Summary" subtitle={reportSubtitle(from, to, undefined, data?.window)}>
       <ReportFilterBar from={from} to={to} onRange={setRange} onExport={exportCsv} />
 
       {loading && !data ? (

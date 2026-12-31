@@ -138,6 +138,7 @@ export default function VariationSummaryReport() {
         from,
         to,
         data ? `${itemCount} item${itemCount === 1 ? '' : 's'} in ${blocks.length} variation${blocks.length === 1 ? '' : 's'}` : undefined,
+        data?.window,
       )}
     >
       <ReportFilterBar from={from} to={to} onRange={setRange} onExport={exportCsv}>

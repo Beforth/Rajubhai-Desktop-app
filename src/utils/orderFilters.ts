@@ -1,4 +1,5 @@
 import type { AllOrderRow } from '../mocks/allOrdersData'
+import { businessDate } from './businessDay'
 
 export type DatePreset = 'all' | 'today' | 'yesterday' | '7d' | 'month' | 'custom'
 
@@ -104,9 +105,15 @@ export function matchesOrderFilters(
   now: Date = new Date(),
 ): boolean {
   const created = order.createdAt
-  const window = dateWindow(values, now)
+  // Dates are business days (they end at Closing Hours); times are clock times.
+  const window = dateWindow(values, businessDate(now))
   if (window) {
-    if (created == null || created < window[0] || created >= window[1]) return false
+    const day = order.businessDay
+      ? parseInputDate(order.businessDay)?.getTime()
+      : created == null
+        ? undefined
+        : businessDate(created).getTime()
+    if (day == null || day < window[0] || day >= window[1]) return false
   }
 
   const from = minutesOfDay(values.timeFrom)

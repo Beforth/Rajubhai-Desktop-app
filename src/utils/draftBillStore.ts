@@ -1,5 +1,6 @@
 import type { CartLine, CustomerDetails, OrderType, PaymentMethod } from '../components/billing/BillPanel'
 import type { DraftBillDto, DraftBillPayload } from '../services/orderService'
+import { businessDate } from './businessDay'
 
 export interface DraftBill {
   id: string
@@ -75,7 +76,7 @@ const TOKEN_KEY = 'rajubhai.billing.holdToken'
 
 /** Next hold token: starts again each day, and never repeats one still on hold. */
 export function nextHoldToken(held: DraftBill[]): number {
-  const today = new Date().toDateString()
+  const today = businessDate().toDateString()
   const [day, last] = (localStorage.getItem(TOKEN_KEY) ?? '').split('|')
   const next =
     1 + Math.max(day === today ? Number(last) || 0 : 0, ...held.map((draft) => draft.tokenNo ?? 0))

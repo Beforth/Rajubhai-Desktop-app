@@ -137,6 +137,7 @@ export default function GroupSummaryReport() {
         from,
         to,
         data ? `${itemCount} item${itemCount === 1 ? '' : 's'} in ${blocks.length} group${blocks.length === 1 ? '' : 's'}` : undefined,
+        data?.window,
       )}
     >
       <ReportFilterBar from={from} to={to} onRange={setRange} onExport={exportCsv}>

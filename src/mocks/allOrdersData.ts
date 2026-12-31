@@ -25,6 +25,8 @@ export interface AllOrderRow {
   created: string
   /** Created time in ms - what the date and time filters compare. */
   createdAt?: number
+  /** `YYYY-MM-DD` business day the server filed the bill under. */
+  businessDay?: string
   /** Raw payment type (Cash / Card / UPI / Due ...), without the due suffix. */
   paymentType?: string
   /** `billing` or `captain`. */

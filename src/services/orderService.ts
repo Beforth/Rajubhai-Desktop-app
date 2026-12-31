@@ -56,6 +56,7 @@ export interface OrderDto {
   /** Table of the order's first KOT that names one; blank for a counter order. */
   table_no?: string
   created_at: string
+  business_date?: string | null
   settled_at: string | null
   items: OrderItemDto[]
   /** Linked kitchen tickets — present on create/PATCH responses (and order
@@ -1432,6 +1433,7 @@ export function toAllOrderRow(dto: OrderDto | OrderEventData): AllOrderRow {
     balanceDue: Number(dto.balance_due ?? 0),
     websiteStatus: dto.website_status || undefined,
     createdAt: dto.created_at ? new Date(dto.created_at).getTime() : Date.now(),
+    businessDay: ('business_date' in dto ? dto.business_date : '') || undefined,
     paymentType: (dto.payment_type ?? '').trim(),
     source: (dto.source ?? '').trim().toLowerCase(),
     subOrderType: dto.sub_order_type || undefined,

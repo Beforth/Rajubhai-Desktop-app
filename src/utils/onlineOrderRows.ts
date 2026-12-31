@@ -1,5 +1,6 @@
 import type { OnlineOrder } from '../services/onlineOrderApi'
 import { addDays, formatDayMonth } from './format'
+import { businessDate } from './businessDay'
 
 export type OnlineAggregator = 'All' | 'Zomato' | 'Swiggy'
 
@@ -144,13 +145,13 @@ export function toOnlineOrderRow(order: OnlineOrder, outletName: string): Online
 
 /** Orders received per day for the last `days` days, today last. */
 export function lastDaysSeries(rows: OnlineOrderRow[], days = 5) {
-  const today = new Date()
+  const today = businessDate()
   today.setHours(0, 0, 0, 0)
   return Array.from({ length: days }, (_, index) => {
     const day = addDays(today, index - (days - 1))
     const next = addDays(day, 1)
     const value = rows.filter((row) => {
-      const at = new Date(row.receivedAt)
+      const at = businessDate(new Date(row.receivedAt))
       return at >= day && at < next
     }).length
     return { label: formatDayMonth(day), value }

@@ -98,7 +98,7 @@ export default function OrderSummaryReport() {
   return (
     <ReportShell
       title="Order Report"
-      subtitle={reportSubtitle(from, to, user?.outlet || undefined)}
+      subtitle={reportSubtitle(from, to, user?.outlet || undefined, data?.window)}
     >
       <ReportFilterBar from={from} to={to} onRange={setRange} onExport={exportCsv}>
         <PaymentFilter value={payment} onChange={setPayment} />

@@ -21,6 +21,7 @@ import {
   type OutletSettingsRecord,
   type OutletSummary,
 } from '../../services/outletService'
+import { offsetFromClosing, storeBusinessOffset } from '../../utils/businessDay'
 
 interface TimeSlot {
   id: string
@@ -429,6 +430,8 @@ export default function OutletTimings() {
       ])
       applyOutletTimings(outlet)
       applyTimeSlots(slots)
+      // "Today" on this screen moves with the new closing time right away.
+      storeBusinessOffset(offsetFromClosing(closingHour, closingMinute, open24x7))
       showToast('Outlet timings saved')
     } catch (error) {
       showToast(

@@ -1,10 +1,12 @@
-/** Local calendar day as YYYY-MM-DD (the server reads it in the outlet's zone). */
+import { businessDate } from './businessDay'
+
+/** The business day as YYYY-MM-DD: it ends at the outlet's Closing Hours. */
 export function todayIso(): string {
   return isoOffset(0)
 }
 
 export function isoOffset(days: number): string {
-  const d = new Date()
+  const d = businessDate()
   d.setDate(d.getDate() + days)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`

@@ -81,6 +81,19 @@ const outletOf = (path: string): string => /^\/api\/v1\/orders\/([^/]+)\//.exec(
 
 let running = false
 
+/** Tell the server when an offline bill or ticket was really made, so it counts for that day. */
+function stamped(entry: OutboxEntry): unknown {
+  const body = entry.body as Record<string, unknown> | undefined
+  if (!body) return body
+  const madeAt = new Date(entry.at).toISOString()
+  const created = entry.method === 'POST' && /^\/api\/v1\/orders\/[^/]+\/(orders|kots)\/$/.test(entry.path)
+  return {
+    ...body,
+    ...(Array.isArray(body.kots) ? { kots: body.kots.map((kot: object) => ({ ...kot, made_at: madeAt })) } : {}),
+    ...(created ? { made_at: madeAt } : {}),
+  }
+}
+
 /** Upload everything queued while offline, oldest first. Safe to call any time. */
 export async function runSync(): Promise<void> {
   if (running || !isOnline()) return
@@ -92,7 +105,7 @@ export async function runSync(): Promise<void> {
     for (const entry of await outbox.list()) {
       if (entry.state === 'failed') continue
       const path = resolveIds(entry.path)
-      const body = entry.body === undefined ? undefined : resolveIds(JSON.stringify(entry.body))
+      const body = entry.body === undefined ? undefined : resolveIds(JSON.stringify(stamped(entry)))
       if (hasLocalIds(path) || (body && hasLocalIds(body))) {
         await outbox.update(entry.id, { state: 'failed', error: 'It belongs to an order that could not be uploaded.' })
         continue

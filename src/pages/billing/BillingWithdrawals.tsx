@@ -8,15 +8,10 @@ import { formatExpenseDate } from '../../services/expenseService'
 import { listWithdrawalDaysApi, type WithdrawalDay } from '../../services/withdrawalService'
 import { useNewOrder } from '../../state/useNewOrder'
 import { showToast } from '../../utils/toast'
+import { todayIso } from '../../utils/reportDates'
 
 const iconBtn =
   'inline-flex size-8 items-center justify-center rounded-lg bg-page text-ink hover:bg-line/60'
-
-function todayIso(): string {
-  const d = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
 
 export default function BillingWithdrawals() {
   const navigate = useNavigate()

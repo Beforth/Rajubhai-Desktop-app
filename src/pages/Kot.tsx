@@ -30,6 +30,7 @@ import { subscribeToRail } from '../services/liveRailClient'
 import { brand } from '../theme/brand'
 import { formatNumber } from '../utils/format'
 import { downloadCsv } from '../utils/exportCsv'
+import { businessDate } from '../utils/businessDay'
 
 const PAGE_SIZE = 15
 
@@ -99,11 +100,11 @@ const OPEN_KOT_STATUSES: ReadonlySet<string> = new Set([
 // Default date inputs still read as today; in `open` mode they decide only
 // which *closed* tickets to include.
 function defaultStartDate() {
-  return atStartOfDay(new Date())
+  return atStartOfDay(businessDate())
 }
 
 function defaultEndDate() {
-  return atEndOfDay(new Date())
+  return atEndOfDay(businessDate())
 }
 
 function filterInputClass() {
@@ -261,8 +262,8 @@ const [dateMode, setDateMode] = useState<KotDateMode>('open')
       const created = parseKotDate(row.created)
       const inRange = Boolean(
         created &&
-          created.getTime() >= applied.startDate.getTime() &&
-          created.getTime() <= applied.endDate.getTime(),
+          businessDate(created).getTime() >= applied.startDate.getTime() &&
+          businessDate(created).getTime() <= applied.endDate.getTime(),
       )
       const dateOk =
         dateMode === 'all' ||

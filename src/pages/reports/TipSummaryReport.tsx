@@ -101,7 +101,7 @@ export default function TipSummaryReport() {
   )
 
   return (
-    <ReportShell title="Tip Summary" subtitle={reportSubtitle(from, to)}>
+    <ReportShell title="Tip Summary" subtitle={reportSubtitle(from, to, undefined, data?.window)}>
       <ReportFilterBar from={from} to={to} onRange={setRange} onExport={exportCsv} />
 
       {loading && !data ? (

@@ -200,6 +200,7 @@ export function DataReportPage({
         from,
         to,
         data ? `${rows.length} row${rows.length === 1 ? '' : 's'}` : undefined,
+        data?.window,
       )}
     >
       <ReportFilterBar from={from} to={to} onRange={setRange} onExport={exportCsv}>

@@ -28,6 +28,7 @@ import {
   billingUrlForKotId,
   billingUrlForOrder,
 } from '../../utils/billingLinks'
+import { msToNextRollover } from '../../utils/businessDay'
 
 interface LiveDetail {
   board: LiveBoardKind
@@ -94,6 +95,12 @@ export function LiveSummaryBoard({ cardsTo, billingBase }: LiveSummaryBoardProps
       },
     })
   }, [encryptedOutletId, token])
+
+  // The board starts over at Closing Hours, with no rail event to say so.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReload((key) => key + 1), msToNextRollover() + 5000)
+    return () => window.clearTimeout(timer)
+  }, [reload])
 
   function handleRefresh() {
     if (refreshing) return

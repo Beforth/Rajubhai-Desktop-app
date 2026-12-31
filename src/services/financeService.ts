@@ -1,6 +1,7 @@
 import { API_BASE_URL } from '../config/api'
 import { AUTH_TOKEN_KEY } from '../auth/storage'
 import { apiRequest } from './apiClient'
+import { businessDate } from '../utils/businessDay'
 
 /**
  * Finance API (`/api/v1/finance/{outlet}/...`): read-only numbers behind the
@@ -40,7 +41,7 @@ export const DATE_PRESETS = ['Today', 'Yesterday', 'Last 7 Days', 'This Month'] 
 export type DatePreset = (typeof DATE_PRESETS)[number]
 
 /** The from / to days a quick-pick such as "Yesterday" stands for. */
-export function presetRange(preset: string, now: Date = new Date()): FinanceRange {
+export function presetRange(preset: string, now: Date = businessDate()): FinanceRange {
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const shifted = (days: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate() + days)
   switch (preset) {
@@ -56,7 +57,7 @@ export function presetRange(preset: string, now: Date = new Date()): FinanceRang
 }
 
 /** The last `days` days up to today, as a default list range. */
-export function lastDaysRange(days: number, now: Date = new Date()): FinanceRange {
+export function lastDaysRange(days: number, now: Date = businessDate()): FinanceRange {
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const start = new Date(day.getFullYear(), day.getMonth(), day.getDate() - (days - 1))
   return { from: toIsoDate(start), to: toIsoDate(day) }

@@ -90,7 +90,7 @@ export default function CoverSizeReport() {
   return (
     <ReportShell
       title="Cover Size Report"
-      subtitle={reportSubtitle(from, to, data ? `${rows.length} day${rows.length === 1 ? '' : 's'}` : undefined)}
+      subtitle={reportSubtitle(from, to, data ? `${rows.length} day${rows.length === 1 ? '' : 's'}` : undefined, data?.window)}
     >
       <ReportFilterBar from={from} to={to} onRange={setRange} onExport={exportCsv}>
         <SearchField value={search} onChange={setSearch} placeholder="Search date (2026-10-21)" />

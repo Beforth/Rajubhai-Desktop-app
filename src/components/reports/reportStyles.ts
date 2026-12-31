@@ -5,8 +5,9 @@ import { displayDate } from '../../utils/reportDates'
 export const TH = 'whitespace-nowrap px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-muted'
 export const TD = 'whitespace-nowrap px-4 py-3 text-sm text-ink'
 
-export function reportSubtitle(from: string, to: string, extra?: string): string {
-  return `${displayDate(from)} – ${displayDate(to)}${extra ? ` · ${extra}` : ''}`
+export function reportSubtitle(from: string, to: string, extra?: string, window?: string): string {
+  const hours = window ? ` (${window})` : ''
+  return `${displayDate(from)} – ${displayDate(to)}${hours}${extra ? ` · ${extra}` : ''}`
 }
 
 /** A report cell as a two-decimal Indian-format number; anything else shows as it is. */

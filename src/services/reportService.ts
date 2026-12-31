@@ -44,6 +44,8 @@ export interface ReportResult {
   truncated: boolean
   from: string
   to: string
+  /** The clock hours covered, when the day does not end at midnight. */
+  window?: string
 }
 
 /** `GET /api/v1/orders/{outlet}/reports/{slug}/?from=&to=` (outlet-local days). */
@@ -100,6 +102,8 @@ export interface OrderSummaryResult {
   title: string
   from: string
   to: string
+  /** The clock hours covered, when the day does not end at midnight. */
+  window?: string
   status: { status: string; my_amount: string; total: string; orders: number }[]
   status_total: { my_amount: string; total: string; orders: number }
   success: {
@@ -140,6 +144,8 @@ export interface EmployeeSummaryResult {
   title: string
   from: string
   to: string
+  /** The clock hours covered, when the day does not end at midnight. */
+  window?: string
   billers: {
     name: string
     punched: number
@@ -171,6 +177,8 @@ export interface TipSummaryResult {
   title: string
   from: string
   to: string
+  /** The clock hours covered, when the day does not end at midnight. */
+  window?: string
   total_tip: string
   employees: { employee: string; amount: string }[]
   tables: { table: string; amount: string }[]

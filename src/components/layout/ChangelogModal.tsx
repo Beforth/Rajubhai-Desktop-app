@@ -19,6 +19,12 @@ export interface ChangelogEntry {
 export const changelogEntries: ChangelogEntry[] = [
   {
     date: '01 Jan 2027',
+    version: '1.0.33',
+    title: 'KOT lines print clearly',
+    items: ['The KOT separates its sections with short bold dots'],
+  },
+  {
+    date: '01 Jan 2027',
     version: '1.0.32',
     title: 'Finer lines on the KOT',
     items: ['The KOT now separates its sections with small dotted lines instead of thick dashes'],

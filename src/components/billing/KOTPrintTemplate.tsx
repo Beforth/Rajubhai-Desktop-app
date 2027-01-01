@@ -22,8 +22,13 @@ function formatDateTime(d: Date): string {
   return `${two(d.getDate())}/${two(d.getMonth() + 1)}/${two(d.getFullYear() % 100)} ${two(d.getHours())}:${two(d.getMinutes())}`
 }
 
+// Short heavy dots. Drawn as SVG: a CSS dotted border comes out hairline or long-dashed on paper.
 function Divider() {
-  return <div style={{ borderTop: '1px dotted #000', margin: '5px 0' }} />
+  return (
+    <svg width="100%" height="3" style={{ display: 'block', margin: '5px 0' }} aria-hidden="true">
+      <line x1="0" y1="1.5" x2="100%" y2="1.5" stroke="#000" strokeWidth="2.5" strokeDasharray="3 2.5" />
+    </svg>
+  )
 }
 
 export function KOTPrintTemplate({

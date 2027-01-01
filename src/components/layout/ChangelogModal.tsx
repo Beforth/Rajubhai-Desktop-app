@@ -19,6 +19,12 @@ export interface ChangelogEntry {
 export const changelogEntries: ChangelogEntry[] = [
   {
     date: '01 Jan 2027',
+    version: '1.0.32',
+    title: 'Finer lines on the KOT',
+    items: ['The KOT now separates its sections with small dotted lines instead of thick dashes'],
+  },
+  {
+    date: '01 Jan 2027',
     version: '1.0.31',
     title: 'Removing an item already sent to the kitchen',
     items: [

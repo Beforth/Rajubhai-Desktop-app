@@ -23,7 +23,7 @@ function formatDateTime(d: Date): string {
 }
 
 function Divider() {
-  return <div style={{ borderTop: '2px dashed #000', margin: '5px 0' }} />
+  return <div style={{ borderTop: '1px dotted #000', margin: '5px 0' }} />
 }
 
 export function KOTPrintTemplate({

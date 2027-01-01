@@ -26,6 +26,7 @@ export const changelogEntries: ChangelogEntry[] = [
       'If it was the only item on the bill, that bill is cancelled with your reason',
       'On a bill you open again, removed items also leave the kitchen, and KOT sends only the new items',
       'Opening a bill from Live Orders is faster',
+      'Fixed: old KOTs stayed on the screens after the day closed. Only an open table keeps its KOTs; other unpaid bills stay in Live Orders under Running',
     ],
   },
   {

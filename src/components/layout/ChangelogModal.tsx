@@ -18,6 +18,17 @@ export interface ChangelogEntry {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '01 Jan 2027',
+    version: '1.0.31',
+    title: 'Removing an item already sent to the kitchen',
+    items: [
+      'Fixed: an item removed after its KOT stayed in Live Orders and on the kitchen screen. It is now removed there and from the bill',
+      'If it was the only item on the bill, that bill is cancelled with your reason',
+      'On a bill you open again, removed items also leave the kitchen, and KOT sends only the new items',
+      'Opening a bill from Live Orders is faster',
+    ],
+  },
+  {
     date: '31 Dec 2026',
     version: '1.0.30',
     title: 'Choose menu channels when adding an outlet',

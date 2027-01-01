@@ -19,6 +19,7 @@ import {
   type LiveOrderChannelRow,
   type LiveOrdersSummary,
   type RunningTablesSummary,
+  prefetchOrder,
 } from '../../services/orderService'
 import {
   LIVE_BOARD_REFRESH_EVENTS,
@@ -166,7 +167,10 @@ export function LiveSummaryBoard({ cardsTo, billingBase }: LiveSummaryBoardProps
             title={`${detail.row.label} · ${LIVE_BOARD_TITLES[detail.board]}`}
             icon={LIVE_CHANNEL_ICONS[detail.row.icon]}
             onClose={() => setDetail(null)}
-            onOpenOrder={(orderId) => navigate(billingUrlForOrder(orderId, billingBase))}
+            onOpenOrder={(orderId) => {
+              if (encryptedOutletId) prefetchOrder(encryptedOutletId, orderId)
+              navigate(billingUrlForOrder(orderId, billingBase))
+            }}
             onOpenKot={(kotId) => navigate(billingUrlForKotId(kotId, billingBase))}
           />
         )}

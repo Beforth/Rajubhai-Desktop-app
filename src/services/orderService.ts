@@ -700,6 +700,25 @@ export async function getOrderApi(outletId: string, id: string): Promise<OrderDt
   return jsonRequest<OrderDto>(ordersPath(outletId, `/orders/${id}/`), 'GET')
 }
 
+// A bill asked for at the click, so it is not queued behind everything the
+// billing screen loads as it opens.
+let prefetched: { id: string; at: number; order: Promise<OrderDto> } | null = null
+
+export function prefetchOrder(outletId: string, id: string): void {
+  const order = getOrderApi(outletId, id)
+  order.catch(() => {}) // reported by whoever opens the bill
+  prefetched = { id, at: Date.now(), order }
+}
+
+/** The bill asked for at the click when there is a fresh one, else a new request. */
+export function openOrderApi(outletId: string, id: string): Promise<OrderDto> {
+  const hit = prefetched
+  prefetched = null
+  return hit && hit.id === id && Date.now() - hit.at < 10_000
+    ? hit.order
+    : getOrderApi(outletId, id)
+}
+
 export async function createOrderApi(
   outletId: string,
   payload: CreateOrderPayload,

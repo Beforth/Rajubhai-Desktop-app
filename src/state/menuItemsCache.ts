@@ -12,9 +12,9 @@ const cache = new Map<string, { items: Item[]; loadedAt: number }>()
 // Callers that ask for the same list while it is loading share one request.
 const inflight = new Map<string, Promise<Item[]>>()
 
-function freshHit(key: string, force?: boolean): Item[] | null {
+function freshHit(key: string, force?: boolean, maxAgeMs = CACHE_TTL_MS): Item[] | null {
   const hit = cache.get(key)
-  if (!hit || force || Date.now() - hit.loadedAt > CACHE_TTL_MS) return null
+  if (!hit || force || Date.now() - hit.loadedAt > maxAgeMs) return null
   return hit.items
 }
 
@@ -59,10 +59,10 @@ export async function fetchCategoryItemsCached(
 
 export async function fetchAllItemsCached(
   outletId: string,
-  options: { force?: boolean } = {},
+  options: { force?: boolean; maxAgeMs?: number } = {},
 ): Promise<Item[]> {
   const key = keyFor(outletId, ALL_SCOPE)
-  const hit = freshHit(key, options.force)
+  const hit = freshHit(key, options.force, options.maxAgeMs)
   if (hit) return hit
   const pending = inflight.get(key)
   if (pending) return pending

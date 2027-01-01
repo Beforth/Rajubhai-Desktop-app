@@ -20,10 +20,10 @@ import {
   type KotTicket,
   type KotViewOrderType,
 } from '../../mocks/kotViewData'
-import { markKotReadyApi } from '../../services/orderService'
+import { markKotReadyApi, prefetchOrder } from '../../services/orderService'
 import { useLiveKotTickets } from '../../state/useLiveKotTickets'
 import { useDisplaySettings } from '../../services/useDisplaySettings'
-import { billingUrlForKotId } from '../../utils/billingLinks'
+import { billingUrlForKotId, billingUrlForOrder } from '../../utils/billingLinks'
 import { formatINR, formatNumber } from '../../utils/format'
 import { isServerBackedKotId } from '../../utils/kotListStore'
 import { updateKotTicketStatus } from '../../utils/tableStatusStore'
@@ -298,7 +298,16 @@ export function LiveTicketBoard({
               const atTable = Boolean(ticket.tableId) && ticket.tableId !== 'no-table'
               const waited = now - ticket.createdAt
               const TypeIcon = style.icon
-              const openInBilling = () => navigate(billingUrlForKotId(ticket.id, billingBase))
+              // A billed ticket opens its bill: going through the ticket asked
+              // the server twice.
+              const openInBilling = () => {
+                if (!ticket.billed || !ticket.orderId) {
+                  navigate(billingUrlForKotId(ticket.id, billingBase))
+                  return
+                }
+                if (encryptedOutletId) prefetchOrder(encryptedOutletId, ticket.orderId)
+                navigate(billingUrlForOrder(ticket.orderId, billingBase))
+              }
               return (
                 <div key={ticket.id} className="relative h-[400px] pt-4">
                   <button

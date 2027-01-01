@@ -202,7 +202,12 @@ export function useBillingMenu(): BillingMenuState {
       }
       setError(null)
       try {
-        const all = await fetchAllItemsCached(encryptedOutletId, { force })
+        // Coming back to Billing within two minutes does not download the whole
+        // menu again: it queued ahead of the bill being opened.
+        const all = await fetchAllItemsCached(encryptedOutletId, {
+          force,
+          maxAgeMs: 120_000,
+        })
         setRawItems(all)
         setStatus('ready')
       } catch (err) {

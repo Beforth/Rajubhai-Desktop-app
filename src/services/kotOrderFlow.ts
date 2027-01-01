@@ -1,11 +1,20 @@
-import { lineChoices } from '../utils/itemOptions'
+import { lineChoices, type LineChoices } from '../utils/itemOptions'
 import type { KotTicket } from '../mocks/kotViewData'
 import type { TaxBreakdownLine } from '../utils/taxEngine'
-import { getTableSession, upsertTableSession } from '../utils/tableStatusStore'
+import {
+  clearTableSession,
+  getTableSession,
+  upsertTableSession,
+} from '../utils/tableStatusStore'
+import { isServerBackedKotId } from '../utils/kotListStore'
 import { showToast } from '../utils/toast'
 import {
   adoptOrderKotsApi,
+  cancelOrderApi,
   createOrderApi,
+  getKotApi,
+  getOrderApi,
+  updateKotApi,
   settleOrderApi,
   updateOrderApi,
   type CreateKotPayload,
@@ -13,6 +22,7 @@ import {
   type OrderItemPayload,
   type OrderType,
   type KotDto,
+  type KotItemDto,
   type StockWarning,
 } from './orderService'
 
@@ -181,6 +191,135 @@ export async function sendKotForOrder(options: {
     orderId: order.id,
     stockWarnings: newest?.stock_warnings ?? [],
   }
+}
+
+/**
+ * Take a sent line off its KOT on the server, and off that KOT's bill. Removing it
+ * only on screen left the food on the kitchen board and in Live Orders.
+ *
+ * Throws when the KOT could not be changed. `stale-bill`: the KOT changed but the
+ * bill did not. `bill-cancelled`: nothing was left on the bill.
+ */
+export async function removeSentItem(options: {
+  outletId: string
+  /** The ticket as it was, the line still on it. */
+  ticket: KotTicket
+  itemIndex: number
+  orderId: string | null
+  /** Every ticket still on that bill, the removed line already gone. */
+  billTickets: KotTicket[]
+  tax?: KotTaxTotals
+  reason: string
+}): Promise<'done' | 'stale-bill' | 'bill-cancelled'> {
+  const { outletId, ticket, itemIndex, orderId, billTickets, tax, reason } = options
+  const { name } = ticket.items[itemIndex]
+  if (isServerBackedKotId(ticket.id)) {
+    // Edit the server's own rows: the screen's copy drops item_id, which stock needs.
+    const rows = (await getKotApi(outletId, ticket.id)).items ?? []
+    const sameName = (row?: KotItemDto) => (row?.name ?? row?.item_name) === name
+    const at = sameName(rows[itemIndex]) ? itemIndex : rows.findIndex(sameName)
+    if (at >= 0) {
+      const rest = rows.filter((_, index) => index !== at)
+      await updateKotApi(
+        outletId,
+        ticket.id,
+        rest.length > 0
+          ? { items: rest, item_count: rest.length, reason }
+          : { status: 'Cancelled', reason },
+      )
+    }
+  }
+  if (!orderId) return 'done'
+  try {
+    if (billTickets.length > 0) {
+      await updateOrderApi(outletId, orderId, {
+        action: 'edit',
+        ...kotItemsForOrder(billTickets, tax),
+      })
+      return 'done'
+    }
+    // A bill cannot be saved with no lines, so an emptied one is cancelled.
+    const order = await getOrderApi(outletId, orderId)
+    if (order.status === 'paid' || order.items.some((item) => item.name !== name)) {
+      return 'stale-bill'
+    }
+    await cancelOrderApi(outletId, orderId, reason)
+    if (ticket.tableId !== 'no-table') clearTableSession(ticket.tableId)
+    return 'bill-cancelled'
+  } catch {
+    return 'stale-bill'
+  }
+}
+
+type BillLine = LineChoices & { name: string; qty: number }
+
+/** A line as the bill and a ticket both name it. Notes are left out: editing one removes nothing. */
+const billLineKey = (row: LineChoices & { name?: string; item_name?: string }) =>
+  JSON.stringify([
+    row.name ?? row.item_name,
+    row.variation ?? '',
+    (row.addons ?? []).map((addon) => addon.name),
+  ])
+
+function addQty(totals: Map<string, number>, key: string, qty: number): void {
+  totals.set(key, (totals.get(key) ?? 0) + qty)
+}
+
+/**
+ * Bring a reopened bill's kitchen tickets into line with its cart: what was taken
+ * off the cart comes off the tickets, newest first. Returns the cart lines the
+ * kitchen has not had, so the next KOT does not cook the rest again.
+ */
+export async function syncKitchenWithBill<T extends BillLine>(
+  outletId: string,
+  options: {
+    /** Every ticket on the order, newest first (as an order echo lists them). */
+    kots: KotDto[]
+    /** The cart as the bill was opened. */
+    opened: BillLine[]
+    cart: T[]
+    /** Lines already on the bill through KOT tickets shown on screen. */
+    billed?: BillLine[]
+  },
+): Promise<T[]> {
+  const { kots, opened, cart, billed = [] } = options
+  const removed = new Map<string, number>()
+  for (const line of opened) addQty(removed, billLineKey(line), line.qty)
+  for (const line of cart) addQty(removed, billLineKey(line), -line.qty)
+
+  const onTickets = new Map<string, number>()
+  for (const kot of kots) {
+    if (kot.status === 'Cancelled') continue
+    let changed = false
+    const rows = kot.items.flatMap((row) => {
+      const key = billLineKey(row)
+      const had = Number(row.qty ?? row.quantity ?? 1)
+      const take = Math.max(0, Math.min(had, removed.get(key) ?? 0))
+      addQty(removed, key, -take)
+      addQty(onTickets, key, had - take)
+      if (take === 0) return [row]
+      changed = true
+      const qty = had - take
+      return qty > 0 ? [{ ...row, qty, total_price: (row.unit_price ?? 0) * qty }] : []
+    })
+    if (!changed) continue
+    const reason = 'Removed from the bill'
+    await updateKotApi(
+      outletId,
+      kot.id,
+      rows.length > 0
+        ? { items: rows, item_count: rows.length, reason }
+        : { status: 'Cancelled', reason },
+    )
+  }
+
+  for (const line of billed) addQty(onTickets, billLineKey(line), -line.qty)
+  return cart.flatMap((line) => {
+    const key = billLineKey(line)
+    const had = Math.max(0, Math.min(line.qty, onTickets.get(key) ?? 0))
+    addQty(onTickets, key, -had)
+    return line.qty > had ? [{ ...line, qty: line.qty - had }] : []
+  })
 }
 
 export interface SettleKotOrderOptions {

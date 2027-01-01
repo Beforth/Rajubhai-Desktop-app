@@ -46,10 +46,11 @@ import {
   adoptOrderKotsApi,
   allocateBillNoApi,
   createKotApi,
+  type KotDto,
   createOrderApi,
   deleteDraftBillApi,
   getKotApi,
-  getOrderApi,
+  openOrderApi,
   kotEventToTicket,
   listDraftBillsApi,
   markKotReadyApi,
@@ -92,7 +93,9 @@ import {
 } from '../../utils/tableStatusStore'
 import {
   notifyStockWarnings,
+  removeSentItem,
   sendKotForOrder,
+  syncKitchenWithBill,
   settleKotOrder,
   type KotTaxTotals,
 } from '../../services/kotOrderFlow'
@@ -494,6 +497,8 @@ export default function CaptainOrders() {
    * cleared once the money step closes it (print-then-settle, §21).
    */
   const [resumeOrderId, setResumeOrderId] = useState<string | null>(null)
+  // The cart as a reopened bill was loaded, to tell what was taken off it.
+  const openedBill = useRef<{ orderId: string; lines: CartLine[] } | null>(null)
   const [otherPaymentOpen, setOtherPaymentOpen] = useState(false)
   const [otherPayment, setOtherPayment] = useState<OtherPaymentDetails | null>(
     null,
@@ -574,6 +579,13 @@ export default function CaptainOrders() {
   }, [searchParams, tablesById])
 
   /** Deep-link from the KOT list Actions → pin that KOT on the bill. */
+  // The deep links below read these through a ref: depending on them restarted the
+  // request every time the menu or tables refreshed, so a bill took ages to open.
+  const loaded = useRef({ menuItems, tablesById })
+  useEffect(() => {
+    loaded.current = { menuItems, tablesById }
+  })
+
   const openKotId = searchParams.get('openKot')
   const openKotTableIdFromUrl = searchParams.get('tableId')
   const toastedOpenKotRef = useRef<string | null>(null)
@@ -626,7 +638,7 @@ export default function CaptainOrders() {
       } else if (openKotTableIdFromUrl) {
         nextTableId = openKotTableIdFromUrl
       } else if (ticket.tableNo) {
-        const match = Object.values(tablesById).find(
+        const match = Object.values(loaded.current.tablesById).find(
           (row) =>
             row.tableNo === ticket!.tableNo ||
             String(row.tableNo) === String(ticket!.tableNo),
@@ -666,7 +678,6 @@ export default function CaptainOrders() {
     openKotId,
     openKotTableIdFromUrl,
     encryptedOutletId,
-    tablesById,
     navigate,
   ])
 
@@ -685,7 +696,7 @@ export default function CaptainOrders() {
 
       let order: OrderDto
       try {
-        order = await getOrderApi(encryptedOutletId!, id)
+        order = await openOrderApi(encryptedOutletId!, id)
       } catch (error) {
         if (!cancelled) {
           showToast(
@@ -701,17 +712,17 @@ export default function CaptainOrders() {
       // Order items are a name/qty/price snapshot with no menu FK, so the menu
       // row is matched by name to recover the tax slabs the bill panel prices
       // lines with. An unmatched item still bills, just untaxed.
-      setLines(
-        order.items.map((item, index) => ({
+      const opened: CartLine[] = order.items.map((item, index) => ({
           id: `order-${order.id}-${index}`,
-          itemId: matchMenuItemId(item.name, menuItems),
+          itemId: matchMenuItemId(item.name, loaded.current.menuItems),
           name: item.name,
           ...lineChoices(item),
           price: Number(item.unit_price || 0),
           qty: Number(item.qty || 0),
           note: item.note || undefined,
-        })),
-      )
+        }))
+      setLines(opened)
+      openedBill.current = { orderId: order.id, lines: opened }
       if (
         order.order_type === 'delivery' ||
         order.order_type === 'pick-up'
@@ -743,7 +754,7 @@ export default function CaptainOrders() {
     return () => {
       cancelled = true
     }
-  }, [openOrderId, encryptedOutletId, menuItems, menuLoading, navigate])
+  }, [openOrderId, encryptedOutletId, menuLoading, navigate])
 
   // Manual favorites first, then best sellers fill the outlet's favorite slots.
   const { favoriteIds } = useFavoriteItems(menuItems)
@@ -882,6 +893,144 @@ export default function CaptainOrders() {
     addItem(item)
     setShortCode('')
     showToast(`Added ${item.name}`)
+  }
+
+  /**
+   * After a reopened bill is saved: take what was removed off its kitchen
+   * tickets. Returns the cart lines the kitchen has not had.
+   */
+  async function syncReopenedKitchen(orderId: string, kots: KotDto[] = []) {
+    const opened =
+      openedBill.current?.orderId === orderId ? openedBill.current.lines : lines
+    const unsent = await syncKitchenWithBill(encryptedOutletId!, {
+      kots,
+      opened,
+      cart: lines,
+      billed: tableKotSummary.flatMap((kot) => kot.items),
+    })
+    openedBill.current = { orderId, lines }
+    return unsent
+  }
+
+  /** KOT on a reopened bill: same order, old tickets corrected, only new items sent. */
+  async function sendReopenedKot(
+    orderId: string,
+    print: boolean,
+    charges?: BillChargesSnapshot,
+  ) {
+    if (!encryptedOutletId) return
+    const items = [...lines, ...tableKotSummary.flatMap((kot) => kot.items)].map(
+      (line) => ({
+        name: line.name,
+        ...lineChoices(line),
+        note: line.note,
+        qty: line.qty,
+        unit_price: line.price,
+        total_price: Math.round(line.price * line.qty * 100) / 100,
+      }),
+    )
+    const subtotal = items.reduce((sum, item) => sum + item.total_price, 0)
+    try {
+      const order = await updateOrderApi(encryptedOutletId, orderId, {
+        action: 'edit',
+        customer_name: customer.name.trim(),
+        customer_phone: customer.mobile.trim(),
+        my_amount: subtotal,
+        tax: charges?.tax ?? 0,
+        tax_breakdown: charges?.taxBreakdown ?? [],
+        round_off: charges?.roundOff ?? 0,
+        discount: charges?.discount ?? 0,
+        grand_total:
+          Math.round(
+            (subtotal -
+              (charges?.discount ?? 0) +
+              (charges?.taxAddedToTotal ?? 0) +
+              (charges?.roundOff ?? 0)) *
+              100,
+          ) / 100,
+        items,
+      })
+      const unsent = await syncReopenedKitchen(orderId, order.kots)
+      const ticket = createKotFromLines(unsent, orderNote)
+      let sent: KotTicket | null = null
+      if (ticket) {
+        const dto = await createKotApi(encryptedOutletId, kotPayloadFromTicket(ticket))
+        notifyStockWarnings(dto.stock_warnings)
+        await adoptOrderKotsApi(encryptedOutletId, orderId, [dto.id])
+        sent = { ...ticket, id: dto.id, kotNo: dto.kot_no, orderId }
+        setKotTickets(appendKotTicket(sent))
+      }
+      setOrderNote('')
+      showToast(
+        !sent
+          ? 'Bill and kitchen tickets updated'
+          : `KOT ${sent.kotNo} sent${print ? ' · Print started' : ''}`,
+      )
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Failed to send KOT')
+    }
+  }
+
+  /** Remove an item already sent to the kitchen, once a reason is given. */
+  async function removeKotItem({
+    ticketId,
+    itemId,
+    reason,
+  }: {
+    ticketId: string
+    itemId: string
+    reason: string
+  }) {
+    const ticket = kotTickets.find((t) => t.id === ticketId)
+    const itemIndex = ticket?.items.findIndex((item) => item.id === itemId) ?? -1
+    if (!ticket || itemIndex < 0 || !encryptedOutletId) return
+    const items = ticket.items.filter((_, index) => index !== itemIndex)
+    const withoutItem = (tickets: KotTicket[]) =>
+      tickets
+        .map((t) => (t.id === ticketId ? { ...t, items } : t))
+        .filter((t) => t.items.length > 0)
+    const onTable = ticket.tableId !== 'no-table'
+    const orderId =
+      ticket.orderId ??
+      (onTable
+        ? getTableSession(ticket.tableId)?.orderId
+        : ticket.id === pinnedKotId
+          ? resumeOrderId
+          : null) ??
+      null
+    const billTickets = withoutItem(kotTickets).filter(
+      (t) =>
+        !t.billed &&
+        (onTable
+          ? t.tableId === ticket.tableId
+          : t.id === ticketId || (orderId !== null && t.orderId === orderId)),
+    )
+    let result: Awaited<ReturnType<typeof removeSentItem>>
+    try {
+      result = await removeSentItem({
+        outletId: encryptedOutletId,
+        ticket,
+        itemIndex,
+        orderId,
+        billTickets,
+        tax: kotTaxTotals(billTickets),
+        reason,
+      })
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not remove the item')
+      return
+    }
+    setKotTickets((prev) => {
+      const next = withoutItem(prev)
+      replaceKotTickets(next)
+      return next
+    })
+    if (result === 'bill-cancelled' && orderId === resumeOrderId) setResumeOrderId(null)
+    showToast(
+      result === 'stale-bill'
+        ? 'Removed from the kitchen, but the bill was not updated'
+        : `Item removed · ${reason}`,
+    )
   }
 
   async function cancelKot(id: string, reason: string) {
@@ -1563,7 +1712,7 @@ export default function CaptainOrders() {
       // full amount or the order's balance_due would be wiped (§5).
       const billTotal = Math.round((amount + due) * 100) / 100
       try {
-        await updateOrderApi(encryptedOutletId, resumeOrderId, {
+        const edited = await updateOrderApi(encryptedOutletId, resumeOrderId, {
           action: 'edit',
           customer_name: customer.name.trim(),
           customer_phone: customer.mobile.trim(),
@@ -1575,6 +1724,9 @@ export default function CaptainOrders() {
           grand_total: billTotal,
           items,
         })
+        await syncReopenedKitchen(resumeOrderId, edited.kots).catch(() =>
+          showToast('The kitchen ticket was not updated'),
+        )
         await settleOrderApi(encryptedOutletId, resumeOrderId, {
           payment_type: paymentTypeLabel(payment, otherPayment?.type),
           my_amount: subtotal,
@@ -1952,6 +2104,11 @@ export default function CaptainOrders() {
         setShowCustomerErrors(true)
         setCustomerErrors(customerFieldErrors(customer))
         showToast('Customer details are compulsory for Due payment')
+        return
+      }
+
+      if (resumeOrderId) {
+        await sendReopenedKot(resumeOrderId, action === 'KOT & Print', charges)
         return
       }
 
@@ -2523,20 +2680,7 @@ export default function CaptainOrders() {
               setLines((prev) => prev.filter((line) => line.id !== id))
             }
             onLineNoteChange={changeLineNote}
-            onRemoveKotItem={({ ticketId, itemId, reason }) => {
-              setKotTickets((prev) => {
-                const next = prev
-                  .map((ticket) => {
-                    if (ticket.id !== ticketId) return ticket
-                    const items = ticket.items.filter((item) => item.id !== itemId)
-                    return { ...ticket, items }
-                  })
-                  .filter((ticket) => ticket.items.length > 0)
-                replaceKotTickets(next)
-                return next
-              })
-              showToast(`Item removed · ${reason}`)
-            }}
+            onRemoveKotItem={(payload) => void removeKotItem(payload)}
             onClearItems={() => {
               if (lines.length === 0) return
               setLines([])

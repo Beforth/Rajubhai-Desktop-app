@@ -219,6 +219,7 @@ export function upsertKotTicketFromServer(ticket: KotTicket): KotTicket[] {
     status: ticket.status === 'ready' ? 'ready' : existing.status,
     billed: ticket.billed ?? existing.billed,
     billNo: ticket.billNo ?? existing.billNo,
+    orderId: ticket.orderId ?? existing.orderId,
     websiteStatus: ticket.websiteStatus ?? existing.websiteStatus,
     note: ticket.note ?? existing.note,
     items:
